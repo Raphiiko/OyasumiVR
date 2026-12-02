@@ -12,6 +12,11 @@ $track-inset: 0.625em;
   flex: 1;
 }
 
+.modal {
+  // room for the diagram labels in longer languages
+  width: 34em;
+}
+
 .stage {
   display: grid;
   grid-template-columns: 7em 2.5em 1fr;
@@ -123,6 +128,7 @@ $track-inset: 0.625em;
   &-name {
     color: var(--color-text-1);
     font-weight: 600;
+    white-space: nowrap;
   }
 
   &-value {
@@ -140,9 +146,18 @@ $track-inset: 0.625em;
 }
 
 .explanation {
+  display: grid;
   margin: 1em 0;
-  // fits the longest explanation, so switching tabs does not resize the modal
-  min-height: 4.5em;
+
+  p {
+    grid-area: 1 / 1;
+    margin: 0;
+    visibility: hidden;
+
+    &.active {
+      visibility: visible;
+    }
+  }
 }
 
 .unsupported {

@@ -109,7 +109,12 @@
       </div>
     </div>
 
-    <p class="explanation" [innerHTML]="explanationKey | transloco"></p>
+    <!-- every variant takes up space, so the modal keeps the height of the longest one -->
+    <div class="explanation">
+      @for (key of explanationKeys; track key) {
+        <p [class.active]="key === explanationKey" [innerHTML]="key | transloco"></p>
+      }
+    </div>
 
     @if (support === 'UNSUPPORTED') {
       <!-- the alert keeps whitespace, so the text and link sit flush in one span -->

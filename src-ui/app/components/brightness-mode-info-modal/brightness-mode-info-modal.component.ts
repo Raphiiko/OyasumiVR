@@ -87,6 +87,13 @@ export class BrightnessModeInfoModalComponent
     return (this.simpleValue / this.hardwareMin) * 100;
   }
 
+  protected readonly explanationKeys = [
+    'simple',
+    'simpleNoHardware',
+    'advanced',
+    'advancedNoHardware',
+  ].map((key) => `brightness-automations.modeInfoModal.${key}`);
+
   protected get explanationKey(): string {
     const key = this.tab === 'ADVANCED' ? 'advanced' : 'simple';
     const suffix = this.hasHardware ? '' : 'NoHardware';
