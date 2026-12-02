@@ -1,5 +1,6 @@
 $hardware-color: #ff5370;
 $software-color: #8b7cff;
+$software-hover-color: #b3a9ff;
 
 // the wires' viewBox assumes these row sizes: change them together
 $row-height: 3em;
@@ -39,6 +40,7 @@ $track-inset: 0.625em;
 .slider-simple {
   grid-row: 1 / span 2;
   --color-primary: var(--color-text-2);
+  --color-primary-hover: var(--color-text-1);
 }
 
 .slider-hardware {
@@ -55,6 +57,7 @@ $track-inset: 0.625em;
 .slider-software {
   grid-row: 2;
   --color-primary: #{$software-color};
+  --color-primary-hover: #{$software-hover-color};
 }
 
 .slider-caption {

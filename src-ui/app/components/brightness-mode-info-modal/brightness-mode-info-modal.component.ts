@@ -1,10 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest } from 'rxjs';
+import { combineLatest, distinctUntilChanged, map } from 'rxjs';
 import { BaseModalComponent } from '../base-modal/base-modal.component';
 import { fadeUp } from '../../utils/animations';
 import { HardwareBrightnessControlService } from '../../services/brightness-control/hardware-brightness-control.service';
 import { DeviceManagerService } from '../../services/device-manager.service';
+import { OpenVRService } from '../../services/openvr.service';
 
 export interface BrightnessModeInfoModalInputModel {
   advancedMode: boolean;
@@ -43,10 +44,18 @@ export class BrightnessModeInfoModalComponent
 
   constructor(
     hardwareBrightness: HardwareBrightnessControlService,
-    deviceManager: DeviceManagerService
+    deviceManager: DeviceManagerService,
+    openvr: OpenVRService,
+    private cdr: ChangeDetectorRef
   ) {
     super();
-    combineLatest([hardwareBrightness.driverIsAvailable, deviceManager.activeHmdId])
+    // the drivers only serve a connected HMD, so a disconnected one counts as no headset
+    const connectedHmdId = openvr.devices.pipe(
+      map((devices) => devices.find((d) => d.index === 0 && d.class === 'HMD' && d.isConnected)),
+      map((hmd) => (hmd ? deviceManager.getIdForOpenVRDevice(hmd) : null)),
+      distinctUntilChanged()
+    );
+    combineLatest([hardwareBrightness.driverIsAvailable, connectedHmdId])
       .pipe(takeUntilDestroyed())
       .subscribe(([available, hmdId]) => this.onHeadsetChange(available, hmdId));
   }
@@ -61,6 +70,7 @@ export class BrightnessModeInfoModalComponent
     if (driverAvailable) this.support = 'SUPPORTED';
     else this.support = hmdId ? 'UNSUPPORTED' : 'NO_HEADSET';
     this.hasHardware = this.support !== 'UNSUPPORTED';
+    this.cdr.markForCheck();
   }
 
   /** Hardware value the demo shows, or null when the demo headset has no hardware control. */
