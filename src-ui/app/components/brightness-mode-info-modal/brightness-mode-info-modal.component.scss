@@ -141,3 +141,12 @@ $track-inset: 0.625em;
   // fits the longest explanation, so switching tabs does not resize the modal
   min-height: 4.5em;
 }
+
+.unsupported {
+  margin-bottom: 0.5em;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}

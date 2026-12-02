@@ -1,6 +1,10 @@
 import { Component, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { combineLatest } from 'rxjs';
 import { BaseModalComponent } from '../base-modal/base-modal.component';
 import { fadeUp } from '../../utils/animations';
+import { HardwareBrightnessControlService } from '../../services/brightness-control/hardware-brightness-control.service';
+import { DeviceManagerService } from '../../services/device-manager.service';
 
 export interface BrightnessModeInfoModalInputModel {
   advancedMode: boolean;
@@ -8,6 +12,8 @@ export interface BrightnessModeInfoModalInputModel {
 
 /** Simple value below which the demo hands dimming over from hardware to software. */
 const DEMO_HARDWARE_MIN = 50;
+
+type HardwareSupport = 'SUPPORTED' | 'NO_HEADSET' | 'UNSUPPORTED';
 
 @Component({
   selector: 'app-brightness-mode-info-modal',
@@ -32,9 +38,29 @@ export class BrightnessModeInfoModalComponent
   protected simpleValue = 100;
   protected advancedHardware = 100;
   protected advancedSoftware = 100;
+  protected support: HardwareSupport = 'NO_HEADSET';
+  protected hmdId: string | null = null;
+
+  constructor(
+    hardwareBrightness: HardwareBrightnessControlService,
+    deviceManager: DeviceManagerService
+  ) {
+    super();
+    combineLatest([hardwareBrightness.driverIsAvailable, deviceManager.activeHmdId])
+      .pipe(takeUntilDestroyed())
+      .subscribe(([available, hmdId]) => this.onHeadsetChange(available, hmdId));
+  }
 
   ngOnInit() {
     this.tab = this.advancedMode ? 'ADVANCED' : 'SIMPLE';
+  }
+
+  /** Starts the demo on what the connected headset can do. */
+  private onHeadsetChange(driverAvailable: boolean, hmdId: string | null) {
+    this.hmdId = hmdId;
+    if (driverAvailable) this.support = 'SUPPORTED';
+    else this.support = hmdId ? 'UNSUPPORTED' : 'NO_HEADSET';
+    this.hasHardware = this.support !== 'UNSUPPORTED';
   }
 
   /** Hardware value the demo shows, or null when the demo headset has no hardware control. */

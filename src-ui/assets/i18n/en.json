@@ -130,12 +130,15 @@
       "demoHardware": "Hardware control",
       "hardware": "Hardware",
       "hardwareDescription": "Dims the display",
+      "previewHardware": "Preview hardware control",
       "simple": "You move <b>one slider</b>. OyasumiVR dims the display first, then darkens the image once the display is at its lowest.",
       "simpleNoHardware": "You move <b>one slider</b>. Without hardware control, OyasumiVR only darkens the image.",
       "software": "Software",
       "softwareDescription": "Darkens the image",
       "supportedHeadsets": "Works on the Valve Index, Bigscreen Beyond, PlayStation VR2 and Steam Frame.",
-      "title": "Brightness Control Mode"
+      "title": "Brightness Control Mode",
+      "tryOnHeadset": "Try it on your headset",
+      "unsupported": "Your headset isn't known to support hardware control."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "Only run this automation while the sleep mode is disabled",
