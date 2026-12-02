@@ -10,34 +10,33 @@
   </div>
   <div class="pane-content">
     <div class="stage">
-      <div class="sliders">
-        @if (tab === 'SIMPLE') {
-          <div class="slider">
-            <app-slider class="slider-simple" [(value)]="simpleValue" />
-            <div class="slider-caption">
-              {{ 'brightness-automations.modeInfoModal.brightness' | transloco }}
-              {{ simpleValue }}%
-            </div>
+      @if (tab === 'SIMPLE') {
+        <div class="slider-simple">
+          <app-slider [(value)]="simpleValue" />
+          <div class="slider-caption">
+            {{ 'brightness-automations.modeInfoModal.brightness' | transloco }}
+            {{ simpleValue }}%
           </div>
-        } @else {
-          <app-slider class="slider-hardware" [min]="hardwareMin" [(value)]="advancedHardware" />
-          <app-slider class="slider-software" [(value)]="advancedSoftware" />
-        }
-      </div>
+        </div>
+      } @else {
+        <app-slider class="slider-hardware" [min]="hardwareMin" [(value)]="advancedHardware" />
+        <app-slider class="slider-software" [(value)]="advancedSoftware" />
+      }
 
+      <!-- 120 units tall over both stage rows: row centres sit at 24 and 96, the middle at 60 -->
       <svg class="wires" viewBox="0 0 34 120" preserveAspectRatio="none" aria-hidden="true">
         <path
           class="wire-hardware"
           [class.off]="hardware === null"
-          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 25 34 25' : 'M0 25 H34'"
+          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 24 34 24' : 'M0 24 H34'"
         />
         <path
           class="wire-software"
-          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 95 34 95' : 'M0 95 H34'"
+          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 96 34 96' : 'M0 96 H34'"
         />
       </svg>
 
-      <div class="part" [class.off]="hardware === null">
+      <div class="part part-hardware" [class.off]="hardware === null">
         <svg width="58" height="40" viewBox="0 0 64 44" aria-hidden="true">
           <rect
             x="1"
@@ -70,7 +69,7 @@
         </div>
       </div>
 
-      <div class="part">
+      <div class="part part-software">
         <svg width="58" height="40" viewBox="0 0 64 44" aria-hidden="true">
           <clipPath id="brightness-mode-info-image-clip">
             <rect x="1" y="1" width="62" height="42" rx="6" />
