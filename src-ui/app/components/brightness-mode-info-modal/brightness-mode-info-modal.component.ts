@@ -53,7 +53,9 @@ export class BrightnessModeInfoModalComponent
 
   protected get pixelOpacity(): number {
     const hardware = this.hardware;
-    return hardware === null ? 0.15 : 0.15 + 0.85 * (hardware / 100);
+    if (hardware === null) return 0.15;
+    // spread the dimming over the demo's hardware range, so its lowest value looks clearly dark
+    return 0.2 + 0.8 * ((hardware - this.hardwareMin) / (100 - this.hardwareMin));
   }
 
   protected get shadeOpacity(): number {
