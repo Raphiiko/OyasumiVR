@@ -124,7 +124,16 @@
       "simple": "Simple Mode"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR has two methods of controlling the brightness of your VR headset: Software control and hardware control:\n\nSoftware control is available for every headset. It adjusts the brightness of your VR headset by adjusting the brightness of the image.\n\nHardware control is only available for supported headsets (Valve Index, Bigscreen Beyond, PlayStation VR2). It adjusts the brightness of your headset's display directly within the supported range.\n\nIn simple mode, OyasumiVR will smoothly transition between controlling software and hardware brightness, or just software brightness if hardware brightness is unsupported.\n\nIf you prefer direct control, advanced mode allows you to control both software- and hardware brightness separately from each other, allowing you to set exact brightness values for each.",
+      "advanced": "You set <b>each part yourself</b>, with an exact value for both. For when you want full control.",
+      "brightness": "Brightness",
+      "demoHardware": "Headset supports hardware control",
+      "hardware": "Hardware",
+      "hardwareDescription": "Dims the display",
+      "simple": "You move <b>one slider</b>. OyasumiVR dims the display first, then darkens the image once the display is at its lowest.",
+      "simpleNoHardware": "You move <b>one slider</b>. Without hardware control, OyasumiVR only darkens the image.",
+      "software": "Software",
+      "softwareDescription": "Darkens the image",
+      "supportedHeadsets": "Hardware control works on the Valve Index, Bigscreen Beyond, PlayStation VR2 and Steam Frame.",
       "title": "Brightness Control Mode"
     },
     "onlyWhenSleepModeDisabled": {

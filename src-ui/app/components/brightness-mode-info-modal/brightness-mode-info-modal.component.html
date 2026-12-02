@@ -1,0 +1,140 @@
+<div class="pane modal modal-md" @fadeUp>
+  <div class="pane-title" transloco="brightness-automations.modeInfoModal.title"></div>
+  <div class="tab-bar">
+    <div class="tab" [class.active]="tab === 'SIMPLE'" (click)="tab = 'SIMPLE'">
+      <div class="tab-label" transloco="brightness-automations.mode.simple"></div>
+    </div>
+    <div class="tab" [class.active]="tab === 'ADVANCED'" (click)="tab = 'ADVANCED'">
+      <div class="tab-label" transloco="brightness-automations.mode.advanced"></div>
+    </div>
+  </div>
+  <div class="pane-content">
+    <div class="stage">
+      <div class="sliders">
+        @if (tab === 'SIMPLE') {
+          <div class="slider">
+            <app-slider [(value)]="simpleValue" />
+            <div class="slider-caption">
+              {{ 'brightness-automations.modeInfoModal.brightness' | transloco }}
+              {{ simpleValue }}%
+            </div>
+          </div>
+        } @else {
+          <app-slider class="slider-hardware" [min]="hardwareMin" [(value)]="advancedHardware" />
+          <app-slider class="slider-software" [(value)]="advancedSoftware" />
+        }
+      </div>
+
+      <svg class="wires" viewBox="0 0 34 120" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          class="wire-hardware"
+          [class.off]="hardware === null"
+          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 25 34 25' : 'M0 25 H34'"
+        />
+        <path
+          class="wire-software"
+          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 95 34 95' : 'M0 95 H34'"
+        />
+      </svg>
+
+      <div class="part" [class.off]="hardware === null">
+        <svg width="58" height="40" viewBox="0 0 64 44" aria-hidden="true">
+          <rect
+            x="1"
+            y="1"
+            width="62"
+            height="42"
+            rx="6"
+            fill="#3a2a2e"
+            stroke="#ff8fa1"
+            stroke-width="2"
+          />
+          <rect x="5" y="5" width="54" height="34" rx="3" fill="#251c20" />
+          <g fill="#ff5370" [attr.opacity]="pixelOpacity">
+            @for (pixel of pixels; track $index) {
+              <rect [attr.x]="pixel.x" [attr.y]="pixel.y" width="6.4" height="5.4" rx="1" />
+            }
+          </g>
+        </svg>
+        <div>
+          <div class="part-name">
+            {{ 'brightness-automations.modeInfoModal.hardware' | transloco }}
+            <span class="part-value">{{
+              hardware === null ? '-' : (hardware | number: '1.0-0') + '%'
+            }}</span>
+          </div>
+          <div
+            class="part-description"
+            transloco="brightness-automations.modeInfoModal.hardwareDescription"
+          ></div>
+        </div>
+      </div>
+
+      <div class="part">
+        <svg width="58" height="40" viewBox="0 0 64 44" aria-hidden="true">
+          <clipPath id="brightness-mode-info-image-clip">
+            <rect x="1" y="1" width="62" height="42" rx="6" />
+          </clipPath>
+          <g clip-path="url(#brightness-mode-info-image-clip)">
+            <rect x="1" y="1" width="62" height="42" fill="#2f3550" />
+            <circle cx="47" cy="13" r="5" fill="#ffe08a" />
+            <path d="M1 34 L18 18 L30 29 L39 21 L63 38 V43 H1 Z" fill="#5d6a9a" />
+            <rect x="1" y="1" width="62" height="42" fill="#000" [attr.opacity]="shadeOpacity" />
+          </g>
+          <rect
+            x="1"
+            y="1"
+            width="62"
+            height="42"
+            rx="6"
+            fill="none"
+            stroke="#b3a9ff"
+            stroke-width="2"
+          />
+        </svg>
+        <div>
+          <div class="part-name">
+            {{ 'brightness-automations.modeInfoModal.software' | transloco }}
+            <span class="part-value">{{ software | number: '1.0-0' }}%</span>
+          </div>
+          <div
+            class="part-description"
+            transloco="brightness-automations.modeInfoModal.softwareDescription"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    @if (tab === 'ADVANCED') {
+      <p
+        class="explanation"
+        [innerHTML]="'brightness-automations.modeInfoModal.advanced' | transloco"
+      ></p>
+    } @else if (hasHardware) {
+      <p
+        class="explanation"
+        [innerHTML]="'brightness-automations.modeInfoModal.simple' | transloco"
+      ></p>
+    } @else {
+      <p
+        class="explanation"
+        [innerHTML]="'brightness-automations.modeInfoModal.simpleNoHardware' | transloco"
+      ></p>
+    }
+
+    @if (tab === 'SIMPLE') {
+      <div class="demo-toggle" (click)="hasHardware = !hasHardware">
+        <label class="switch-toggle">
+          <input type="checkbox" [checked]="hasHardware" disabled />
+          <span class="switch-toggle-slider"></span>
+        </label>
+        <span transloco="brightness-automations.modeInfoModal.demoHardware"></span>
+      </div>
+    }
+
+    <p class="supported" transloco="brightness-automations.modeInfoModal.supportedHeadsets"></p>
+  </div>
+  <div class="pane-actions spread">
+    <button class="btn btn-primary" (click)="close()" transloco="shared.modals.ok"></button>
+  </div>
+</div>
