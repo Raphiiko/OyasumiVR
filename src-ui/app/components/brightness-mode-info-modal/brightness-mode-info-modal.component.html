@@ -19,7 +19,12 @@
           </div>
         </div>
       } @else {
-        <app-slider class="slider-hardware" [min]="hardwareMin" [(value)]="advancedHardware" />
+        <app-slider
+          class="slider-hardware"
+          [class.off]="hardware === null"
+          [min]="hardwareMin"
+          [(value)]="advancedHardware"
+        />
         <app-slider class="slider-software" [(value)]="advancedSoftware" />
       }
 
@@ -104,37 +109,19 @@
       </div>
     </div>
 
-    @if (tab === 'ADVANCED') {
-      <p
-        class="explanation"
-        [innerHTML]="'brightness-automations.modeInfoModal.advanced' | transloco"
-      ></p>
-    } @else if (hasHardware) {
-      <p
-        class="explanation"
-        [innerHTML]="'brightness-automations.modeInfoModal.simple' | transloco"
-      ></p>
-    } @else {
-      <p
-        class="explanation"
-        [innerHTML]="'brightness-automations.modeInfoModal.simpleNoHardware' | transloco"
-      ></p>
-    }
+    <p class="explanation" [innerHTML]="explanationKey | transloco"></p>
 
-    <!-- hidden rather than removed on the advanced tab, so the modal keeps its height -->
-    <div
-      class="demo-toggle"
-      [class.hidden]="tab === 'ADVANCED'"
-      (click)="hasHardware = !hasHardware"
-    >
-      <label class="switch-toggle">
-        <input type="checkbox" [checked]="hasHardware" disabled />
-        <span class="switch-toggle-slider"></span>
-      </label>
-      <span transloco="brightness-automations.modeInfoModal.demoHardware"></span>
+    <div class="settings">
+      <app-setting-row
+        label="brightness-automations.modeInfoModal.demoHardware"
+        description="brightness-automations.modeInfoModal.supportedHeadsets"
+      >
+        <label class="switch-toggle">
+          <input type="checkbox" [checked]="hasHardware" (change)="hasHardware = !hasHardware" />
+          <span class="switch-toggle-slider"></span>
+        </label>
+      </app-setting-row>
     </div>
-
-    <p class="supported" transloco="brightness-automations.modeInfoModal.supportedHeadsets"></p>
   </div>
   <div class="pane-actions spread">
     <button class="btn btn-primary" (click)="close()" transloco="shared.modals.ok"></button>

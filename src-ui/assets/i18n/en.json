@@ -125,15 +125,16 @@
     },
     "modeInfoModal": {
       "advanced": "You set <b>each part yourself</b>, with an exact value for both. For when you want full control.",
+      "advancedNoHardware": "Without hardware control, you only set <b>the software part</b>. The display stays at full brightness.",
       "brightness": "Brightness",
-      "demoHardware": "Headset supports hardware control",
+      "demoHardware": "Hardware control",
       "hardware": "Hardware",
       "hardwareDescription": "Dims the display",
       "simple": "You move <b>one slider</b>. OyasumiVR dims the display first, then darkens the image once the display is at its lowest.",
       "simpleNoHardware": "You move <b>one slider</b>. Without hardware control, OyasumiVR only darkens the image.",
       "software": "Software",
       "softwareDescription": "Darkens the image",
-      "supportedHeadsets": "Hardware control works on the Valve Index, Bigscreen Beyond, PlayStation VR2 and Steam Frame.",
+      "supportedHeadsets": "Works on the Valve Index, Bigscreen Beyond, PlayStation VR2 and Steam Frame.",
       "title": "Brightness Control Mode"
     },
     "onlyWhenSleepModeDisabled": {

@@ -39,8 +39,8 @@ export class BrightnessModeInfoModalComponent
 
   /** Hardware value the demo shows, or null when the demo headset has no hardware control. */
   protected get hardware(): number | null {
-    if (this.tab === 'ADVANCED') return this.advancedHardware;
     if (!this.hasHardware) return null;
+    if (this.tab === 'ADVANCED') return this.advancedHardware;
     return Math.max(this.simpleValue, this.hardwareMin);
   }
 
@@ -49,6 +49,12 @@ export class BrightnessModeInfoModalComponent
     if (!this.hasHardware) return this.simpleValue;
     if (this.simpleValue >= this.hardwareMin) return 100;
     return (this.simpleValue / this.hardwareMin) * 100;
+  }
+
+  protected get explanationKey(): string {
+    const key = this.tab === 'ADVANCED' ? 'advanced' : 'simple';
+    const suffix = this.hasHardware ? '' : 'NoHardware';
+    return `brightness-automations.modeInfoModal.${key}${suffix}`;
   }
 
   protected get pixelOpacity(): number {

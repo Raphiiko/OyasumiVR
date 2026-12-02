@@ -7,6 +7,10 @@ $row-gap: 1.5em;
 // the slider track stops half a thumb short of its box
 $track-inset: 0.625em;
 
+.tab-bar .tab {
+  flex: 1;
+}
+
 .stage {
   display: grid;
   grid-template-columns: 7em 2.5em 1fr;
@@ -27,6 +31,9 @@ $track-inset: 0.625em;
   margin-right: -$track-inset;
   position: relative;
   z-index: 1;
+  // app-slider paints its thumb with these, which vanish on the dark stage: a light thumb ringed in the slider's colour
+  --color-surface-2: var(--color-text-1);
+  --color-surface-4: var(--color-primary);
 }
 
 .slider-simple {
@@ -37,6 +44,12 @@ $track-inset: 0.625em;
 .slider-hardware {
   grid-row: 1;
   --color-primary: #{$hardware-color};
+  transition: opacity 0.25s ease;
+
+  &.off {
+    opacity: 0.3;
+    pointer-events: none;
+  }
 }
 
 .slider-software {
@@ -124,27 +137,7 @@ $track-inset: 0.625em;
 }
 
 .explanation {
-  margin: 1em 0 0;
+  margin: 1em 0;
   // fits the longest explanation, so switching tabs does not resize the modal
   min-height: 4.5em;
-}
-
-.demo-toggle {
-  &.hidden {
-    visibility: hidden;
-  }
-
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  margin-top: 1em;
-  color: var(--color-text-3);
-  cursor: pointer;
-  user-select: none;
-}
-
-.supported {
-  margin: 1em 0 0;
-  font-size: 0.85em;
-  color: var(--color-text-4);
 }
