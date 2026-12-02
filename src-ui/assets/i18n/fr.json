@@ -2543,13 +2543,6 @@
         "notChecked": "OyasumiVR n'a pas encore recherché de mises à jour.",
         "upToDate": "Vous avez la dernière version."
       },
-      "summary": {
-        "added": "Ajouts : {count}",
-        "changed": "Modifications : {count}",
-        "fixed": "Corrections : {count}",
-        "other": "Autres : {count}",
-        "removed": "Suppressions : {count}"
-      },
       "title": "Mises à jour",
       "upcoming": "À venir"
     }

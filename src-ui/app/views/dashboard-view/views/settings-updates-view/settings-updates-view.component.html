@@ -114,22 +114,13 @@
                 @if (release.unreleased) {
                   <span class="release-badge" transloco="settings.updates.inDevelopment"></span>
                 }
-                <span class="release-summary">
-                  @for (section of release.sections; track section.kind) {
-                    <span [attr.data-kind]="section.kind">
-                      {{
-                        'settings.updates.summary.' + section.kind
-                          | transloco: { count: section.items.length }
-                      }}
-                    </span>
-                  }
-                </span>
+                <span class="release-count">{{ release.entryCount }}</span>
                 <app-icon class="release-chevron icon-mono" name="chevron-right" />
               </button>
               @if (openReleases.has(release.version)) {
                 <div class="release-sections">
                   @for (section of release.sections; track section.kind) {
-                    <div class="release-section" [attr.data-kind]="section.kind">
+                    <div class="release-section">
                       <div class="release-section-label">
                         <app-icon class="icon-mono" [name]="SECTION_ICONS[section.kind]" />
                         <span [transloco]="'settings.updates.sections.' + section.kind"></span>

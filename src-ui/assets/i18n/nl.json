@@ -2543,13 +2543,6 @@
         "notChecked": "OyasumiVR heeft nog niet gecontroleerd op updates.",
         "upToDate": "Je hebt de nieuwste versie."
       },
-      "summary": {
-        "added": "{count} nieuw",
-        "changed": "{count} gewijzigd",
-        "fixed": "{count} opgelost",
-        "other": "{count} overig",
-        "removed": "{count} verwijderd"
-      },
       "title": "Updates",
       "upcoming": "Binnenkort"
     }

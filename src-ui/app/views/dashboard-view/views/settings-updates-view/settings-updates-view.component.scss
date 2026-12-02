@@ -6,26 +6,6 @@
   overflow: hidden;
 }
 
-[data-kind='added'] {
-  --kind-color: var(--color-vrchat-status-green);
-}
-
-[data-kind='changed'] {
-  --kind-color: var(--color-vrchat-status-blue);
-}
-
-[data-kind='fixed'] {
-  --kind-color: var(--color-vrchat-status-orange);
-}
-
-[data-kind='removed'] {
-  --kind-color: var(--color-vrchat-status-red);
-}
-
-[data-kind='other'] {
-  --kind-color: var(--color-text-3);
-}
-
 h2 {
   margin-bottom: 0.5em;
 }
@@ -196,7 +176,7 @@ h2 {
   }
 
   &.open {
-    .release-summary {
+    .release-count {
       opacity: 0;
     }
 
@@ -287,28 +267,12 @@ h2 {
     color: var(--color-vrchat-status-blue);
   }
 
-  &-summary {
-    display: flex;
-    gap: 1em;
+  &-count {
     margin-left: auto;
     font-size: 0.9em;
     color: var(--color-text-4);
-    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
     transition: opacity 0.15s ease;
-
-    span {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4em;
-
-      &::before {
-        content: '';
-        width: 0.5em;
-        height: 0.5em;
-        border-radius: 50%;
-        background: var(--kind-color);
-      }
-    }
   }
 
   &-chevron {
@@ -343,11 +307,9 @@ h2 {
     align-items: center;
     gap: 0.45em;
     margin-top: 0.35em;
-    font-size: 0.8em;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--kind-color);
+    font-size: 0.9em;
+    font-weight: 600;
+    color: var(--color-text-3);
 
     app-icon {
       font-size: 1em;

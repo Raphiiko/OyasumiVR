@@ -2543,13 +2543,6 @@
         "notChecked": "OyasumiVR 尚未检查更新",
         "upToDate": "你使用的是最新版本。"
       },
-      "summary": {
-        "added": "{count} 项新增",
-        "changed": "{count} 项变更",
-        "fixed": "{count} 项修复",
-        "other": "{count} 项其他",
-        "removed": "{count} 项移除"
-      },
       "title": "更新",
       "upcoming": "即将推出"
     }

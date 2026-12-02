@@ -14,6 +14,7 @@ type UpdateState =
 
 interface Release extends ChangelogRelease {
   latest: boolean;
+  entryCount: number;
 }
 
 const SECTION_ICONS: Record<ChangelogSectionKind, string> = {
@@ -101,6 +102,10 @@ export class SettingsUpdatesViewComponent implements OnInit {
 
   private toReleases(releases: ChangelogRelease[]): Release[] {
     const latestVersion = releases.find((r) => !r.unreleased)?.version;
-    return releases.map((release) => ({ ...release, latest: release.version === latestVersion }));
+    return releases.map((release) => ({
+      ...release,
+      latest: release.version === latestVersion,
+      entryCount: release.sections.reduce((total, section) => total + section.items.length, 0),
+    }));
   }
 }
