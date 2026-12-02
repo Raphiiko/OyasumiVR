@@ -2543,13 +2543,6 @@
         "notChecked": "まだアップデートを確認していません。",
         "upToDate": "最新バージョンです。"
       },
-      "summary": {
-        "added": "{count}件の追加",
-        "changed": "{count}件の変更",
-        "fixed": "{count}件の修正",
-        "other": "その他{count}件",
-        "removed": "{count}件の削除"
-      },
       "title": "アップデート",
       "upcoming": "次期バージョン"
     }

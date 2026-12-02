@@ -2548,13 +2548,6 @@
         "notChecked": "OyasumiVR did not check for updates yet.",
         "upToDate": "You have the newest version."
       },
-      "summary": {
-        "added": "{count} new",
-        "changed": "{count} changed",
-        "fixed": "{count} fixed",
-        "other": "{count} other",
-        "removed": "{count} removed"
-      },
       "title": "Updates",
       "upcoming": "Upcoming"
     }
