@@ -17,8 +17,9 @@ only as text, and run or import nothing from them.
    PowerShell's `>` corrupts the zip. A 404 means the code is wrong or the report expired.
 
 4. List the entries before you extract. Expect `report.json`, `settings.json`, `event_log.json`,
-   `store-protector.txt`, `panic.log`, and files under `logs/`, `memory-watch/` and
-   `steam-frame/`. Stop and tell Raphii about any other name, an absolute path, or `..`.
+   `store-protector.txt`, `panic.log`, and files under `logs/`, `memory-watch/`, `steam-frame/`,
+   `steamvr-logs/` and `vrchat-logs/`. Stop and tell Raphii about any other name, an absolute
+   path, or `..`.
 5. Delete the folder when you finish.
 
 `report.json` has a `steamFrame` section with each Steam Frame pairing and its connection state.
@@ -30,3 +31,14 @@ they survive an app restart. `steam-frame/<pairing id>.txt` holds what the Frame
 over SSH while the report was built: its releases, the OyasumiVR version that installed it, its
 service state, and its service log of the past 7 days. When the headset did not answer, the file
 holds one line that says why.
+
+The user picks whether SteamVR and VRChat logs go in: SteamVR logs are on by default, VRChat logs
+off. Both cover the past 5 days, newest first, until the zip would pass the 25 MB upload limit.
+SteamVR's runtime logs (`vrserver`, `vrcompositor`, `vrmonitor`, `vrstartup`) go before its other
+logs, and `.previous` files, which hold the session before, go last.
+They go in as they are on disk, without the scrubbing OyasumiVR's own logs get, so they can hold
+the user's Windows username, IP addresses, and VRChat display names.
+`report.json` has an `externalLogs` section with a `steamvr` and a `vrchat` entry. Its `status`
+tells the cases apart: `notRequested`, `folderNotFound`, `folderUnreadable`, `noRecentLogs`,
+`included`, `partlyIncluded`, or `noneIncluded`. `searched` lists each folder looked in, `usedDir` the one read,
+and `omittedForSize` and `unreadable` name the files left out.

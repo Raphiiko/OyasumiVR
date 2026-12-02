@@ -1,9 +1,10 @@
 pub mod commands;
+mod external_logs;
 mod system;
 
 use std::{
     fs,
-    io::{Cursor, Write},
+    io::{self, Cursor, Seek, SeekFrom, Write},
     net::{Ipv4Addr, Ipv6Addr},
     path::{Path, PathBuf},
     sync::LazyLock,
@@ -13,21 +14,26 @@ use std::{
 use regex::Regex;
 use serde_json::Value;
 use tokio::sync::Mutex;
-use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
+use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
 /// The KV value limit of the upload endpoint.
 pub const MAX_REPORT_BYTES: usize = 25 * 1024 * 1024;
 pub const UPLOAD_URL: &str = "https://api.raphii.co/oyasumivr/debug-reports";
 const LOG_MAX_AGE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const REMOVED: &str = "<removed>";
+/// Room kept for the `externalLogs` section that `report.json` gains after the logs are picked.
+const EXTERNAL_LOGS_SECTION_BYTES: usize = 64 * 1024;
 
 /// The last built report, so a retry or a save sends the same zip.
 static PENDING_REPORT: LazyLock<Mutex<Option<Vec<u8>>>> = LazyLock::new(|| Mutex::new(None));
 
 // a value stops before `\"`, so an escaped quote in serialized JSON stays intact
+// the name part is ASCII-only: a Unicode `\b\w*` drops the regex crate to its slowest engine
 static TOKEN_PARAM: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(\w*(?:token|password|secret|cookie))=(?:[^&\s#'\x22\\]|\\[^\x22])+")
-        .unwrap()
+    Regex::new(
+        r"(?i)(?-u:\b)((?-u:\w)*(?:token|password|secret|cookie))=(?:[^&\s#'\x22\\]|\\[^\x22])+",
+    )
+    .unwrap()
 });
 static BEARER_TOKEN: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\b(bearer)\s+(?:[^\s'\x22\\]|\\[^\x22])+").unwrap());
@@ -270,6 +276,76 @@ pub fn build_zip(files: &[ReportFile]) -> Result<Vec<u8>, String> {
     Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
 }
 
+/// Deflates one file into a zip of its own, whose length bounds what it adds to `assemble_zip`.
+fn compress(file: &ReportFile) -> Result<Vec<u8>, String> {
+    build_zip(std::slice::from_ref(file))
+}
+
+/// Like `compress`, but streams the file at `path` from disk as it is, so it never sits in memory.
+/// Returns None as soon as the zip would pass `limit` bytes, without reading the rest.
+fn compress_from_disk(
+    name: &str,
+    path: &Path,
+    size: u64,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, String> {
+    let deflate = || -> io::Result<Vec<u8>> {
+        let mut source = fs::File::open(path)?;
+        let target = CappedCursor {
+            inner: Cursor::new(Vec::new()),
+            limit: limit as u64,
+        };
+        let mut zip = ZipWriter::new(target);
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .large_file(size >= u64::from(u32::MAX));
+        zip.start_file(name, options)?;
+        io::copy(&mut source, &mut zip)?;
+        Ok(zip.finish()?.inner.into_inner())
+    };
+    match deflate() {
+        Ok(zip) => Ok(Some(zip)),
+        Err(e) if e.kind() == io::ErrorKind::FileTooLarge => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// A zip target that fails with `FileTooLarge` instead of growing past `limit` bytes.
+struct CappedCursor {
+    inner: Cursor<Vec<u8>>,
+    limit: u64,
+}
+
+impl Write for CappedCursor {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.inner.position() + buf.len() as u64 > self.limit {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Seek for CappedCursor {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
+
+/// Joins zips from `compress` into one without deflating their files again.
+fn assemble_zip<'a>(parts: impl IntoIterator<Item = &'a [u8]>) -> Result<Vec<u8>, String> {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    for part in parts {
+        let mut archive = ZipArchive::new(Cursor::new(part)).map_err(|e| e.to_string())?;
+        let file = archive.by_index_raw(0).map_err(|e| e.to_string())?;
+        zip.raw_copy_file(file).map_err(|e| e.to_string())?;
+    }
+    Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+}
+
 fn read_text_lossy(path: &Path) -> Option<String> {
     fs::read(path)
         .ok()
@@ -360,6 +436,8 @@ pub struct ReportSources {
     pub app_data_dir: PathBuf,
     pub log_dir: PathBuf,
     pub ui_state: Value,
+    pub include_steamvr_logs: bool,
+    pub include_vrchat_logs: bool,
 }
 
 /// Collects everything for a debug report and stores the zip as the pending report.
@@ -372,18 +450,13 @@ pub async fn create(sources: ReportSources) -> Result<usize, String> {
 
     let mut files = Vec::new();
 
-    // report.json with the system, SteamVR, Steam Frame and app state
+    // the system, SteamVR, Steam Frame and app state for report.json
     let (mut report, steam_frame) = tokio::join!(
         system::collect(),
         crate::steam_frame::diagnostics::collect()
     );
     report["steamFrame"] = steam_frame.summary;
     report["ui"] = sources.ui_state;
-    let report = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
-    files.push(ReportFile::text(
-        "report.json",
-        scrub_text(&report, profile),
-    ));
 
     // settings with credentials removed, and the event log
     if let Some(json) = read_text_lossy(&sources.app_data_dir.join("settings.dat")) {
@@ -429,12 +502,82 @@ pub async fn create(sources: ReportSources) -> Result<usize, String> {
     log_dirs.extend(crate::elevated_sidecar::launcher::privileged_dir());
     files.extend(collect_logs(&log_dirs, profile));
 
-    let zip = tokio::task::spawn_blocking(move || build_zip(&files))
-        .await
-        .map_err(|e| e.to_string())??;
+    let log_requests = [
+        (external_logs::Source::SteamVr, sources.include_steamvr_logs),
+        (external_logs::Source::VrChat, sources.include_vrchat_logs),
+    ]
+    .map(|(source, included)| external_logs::Request {
+        source,
+        dirs: included.then(|| source.dirs()),
+    });
+    let profile = profile.cloned();
+    let zip = tokio::task::spawn_blocking(move || {
+        let limit = ZipLimit {
+            max_bytes: MAX_REPORT_BYTES,
+            section_reserve: EXTERNAL_LOGS_SECTION_BYTES,
+        };
+        build_report_zip(report, &files, &log_requests, profile.as_ref(), limit)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let size = zip.len();
     *PENDING_REPORT.lock().await = Some(zip);
     Ok(size)
+}
+
+struct ZipLimit {
+    max_bytes: usize,
+    /// Space kept free for the `externalLogs` section while the logs are picked.
+    section_reserve: usize,
+}
+
+/// Zips `report` as `report.json`, `files`, and the SteamVR and VRChat logs that fit in the space
+/// left under `limit`. `report` gains an `externalLogs` section on what went in.
+/// The zip passes `limit` only when `report` and `files` alone do.
+fn build_report_zip(
+    mut report: Value,
+    files: &[ReportFile],
+    log_requests: &[external_logs::Request],
+    profile: Option<&Regex>,
+    limit: ZipLimit,
+) -> Result<Vec<u8>, String> {
+    let report_part = |report: &Value| -> Result<Vec<u8>, String> {
+        let json = serde_json::to_string_pretty(report).map_err(|e| e.to_string())?;
+        compress(&ReportFile::text("report.json", scrub_text(&json, profile)))
+    };
+
+    // measure everything that always goes in
+    let file_parts = files.iter().map(compress).collect::<Result<Vec<_>, _>>()?;
+    let used = file_parts.iter().map(Vec::len).sum::<usize>() + report_part(&report)?.len();
+    let budget = limit.max_bytes.saturating_sub(used + limit.section_reserve);
+
+    // fill the space left with logs
+    let (mut entries, mut outcomes) =
+        external_logs::collect(log_requests, budget, SystemTime::now());
+
+    // record the logs, dropping the last while over the limit
+    loop {
+        let sections = log_requests
+            .iter()
+            .zip(&outcomes)
+            .map(|(request, outcome)| {
+                let outcome = serde_json::to_value(outcome).map_err(|e| e.to_string())?;
+                Ok((request.source.report_key().to_string(), outcome))
+            });
+        report["externalLogs"] = Value::Object(sections.collect::<Result<_, String>>()?);
+        let report_part = report_part(&report)?;
+        let parts = std::iter::once(report_part.as_slice())
+            .chain(file_parts.iter().map(Vec::as_slice))
+            .chain(entries.iter().map(|entry| entry.zip.as_slice()));
+        let zip = assemble_zip(parts)?;
+        if zip.len() <= limit.max_bytes {
+            return Ok(zip);
+        }
+        let Some(entry) = entries.pop() else {
+            return Ok(zip);
+        };
+        outcomes[entry.source_index].omit_for_size(entry.name);
+    }
 }
 
 pub async fn pending_report() -> Option<Vec<u8>> {
@@ -669,6 +812,89 @@ mod tests {
         assert_eq!(pairing["token"], REMOVED);
         assert_eq!(pairing["publicKey"], "ssh-rsa AAAA");
         assert_eq!(pairing["certPin"], "c");
+    }
+
+    #[test]
+    fn assemble_zip_keeps_every_compressed_file() {
+        let files = [
+            ReportFile::text("report.json", "{}"),
+            ReportFile::text("vrchat-logs/output_log_a.txt", "line ".repeat(1000)),
+        ];
+        let parts: Vec<Vec<u8>> = files.iter().map(|file| compress(file).unwrap()).collect();
+        let zip = assemble_zip(parts.iter().map(Vec::as_slice)).unwrap();
+        assert!(zip.len() <= parts.iter().map(Vec::len).sum());
+
+        let mut archive = zip::ZipArchive::new(Cursor::new(zip)).unwrap();
+        let mut log = String::new();
+        archive
+            .by_name("vrchat-logs/output_log_a.txt")
+            .unwrap()
+            .read_to_string(&mut log)
+            .unwrap();
+        assert_eq!(archive.len(), 2);
+        assert_eq!(log, "line ".repeat(1000));
+    }
+
+    #[test]
+    fn build_report_zip_stays_within_the_limit_and_names_only_the_logs_in_it() {
+        // letters from a fixed generator, which deflate cannot shrink much
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = 1u64;
+        for name in ["output_log_a.txt", "output_log_b.txt", "output_log_c.txt"] {
+            let noise: Vec<u8> = (0..10_000)
+                .map(|_| {
+                    state = state
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    b'a' + ((state >> 33) % 26) as u8
+                })
+                .collect();
+            fs::write(dir.path().join(name), noise).unwrap();
+        }
+        let requests = [external_logs::Request {
+            source: external_logs::Source::VrChat,
+            dirs: Some(vec![dir.path().to_path_buf()]),
+        }];
+
+        for max_bytes in (2_000..25_000).step_by(100) {
+            let limit = ZipLimit {
+                max_bytes,
+                section_reserve: 0,
+            };
+            let zip = build_report_zip(serde_json::json!({}), &[], &requests, None, limit).unwrap();
+            assert!(zip.len() <= max_bytes, "{} > {max_bytes}", zip.len());
+
+            let mut archive = zip::ZipArchive::new(Cursor::new(zip)).unwrap();
+            let mut report = String::new();
+            archive
+                .by_name("report.json")
+                .unwrap()
+                .read_to_string(&mut report)
+                .unwrap();
+            let report: Value = serde_json::from_str(&report).unwrap();
+            let mut named: Vec<String> = report["externalLogs"]["vrchat"]["included"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|name| format!("vrchat-logs/{}", name.as_str().unwrap()))
+                .collect();
+            let mut zipped: Vec<String> = (0..archive.len())
+                .map(|index| archive.by_index(index).unwrap().name().unwrap().to_string())
+                .filter(|name| name != "report.json")
+                .collect();
+            named.sort();
+            zipped.sort();
+            assert_eq!(zipped, named, "at {max_bytes} bytes");
+
+            let outcome = &report["externalLogs"]["vrchat"];
+            let omitted = outcome["omittedForSize"].as_array().unwrap().len();
+            let status = match (named.is_empty(), omitted) {
+                (true, _) => "noneIncluded",
+                (false, 0) => "included",
+                (false, _) => "partlyIncluded",
+            };
+            assert_eq!(outcome["status"], status, "at {max_bytes} bytes");
+        }
     }
 
     #[test]

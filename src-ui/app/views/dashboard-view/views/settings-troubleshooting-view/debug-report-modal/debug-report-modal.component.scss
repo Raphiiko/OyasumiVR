@@ -1,5 +1,38 @@
-.pane-content {
+.pane-content > p {
   white-space: pre-wrap;
+}
+
+.more-info-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125em;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: inherit;
+  color: var(--color-text-4);
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.25);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+
+  &:hover,
+  &.open {
+    color: var(--color-text-3);
+  }
+
+  app-icon {
+    font-size: 1.1em;
+  }
+}
+
+.vrchat-note {
+  margin: 0 1em 1em;
+  padding: 0.75em 1em;
+  border-radius: var(--surface-border-radius);
+  background: var(--color-surface-0);
+  color: var(--color-text-3);
+  font-size: 0.9em;
 }
 
 .working {

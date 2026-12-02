@@ -5,6 +5,43 @@
       <div class="pane-content">
         <p transloco="settings.troubleshooting.debugReport.confirm.contents"></p>
         <p transloco="settings.troubleshooting.debugReport.confirm.when"></p>
+        <div class="settings">
+          <app-setting-row label="settings.troubleshooting.debugReport.confirm.steamvrLogs">
+            <label class="switch-toggle">
+              <input
+                type="checkbox"
+                [checked]="includeSteamVrLogs"
+                (change)="includeSteamVrLogs = !includeSteamVrLogs"
+              />
+              <span class="switch-toggle-slider"></span>
+            </label>
+          </app-setting-row>
+          <app-setting-row label="settings.troubleshooting.debugReport.confirm.vrchatLogs">
+            <span rowDescription>
+              <button
+                class="more-info-link"
+                [class.open]="vrchatNoteOpen"
+                (click)="vrchatNoteOpen = !vrchatNoteOpen"
+              >
+                <span
+                  transloco="settings.troubleshooting.debugReport.confirm.vrchatLogsMoreInfo"
+                ></span>
+                <app-icon [name]="vrchatNoteOpen ? 'chevron-up' : 'chevron-down'" />
+              </button>
+            </span>
+            <label class="switch-toggle">
+              <input type="checkbox" [checked]="includeVrchatLogs" (change)="toggleVrchatLogs()" />
+              <span class="switch-toggle-slider"></span>
+            </label>
+          </app-setting-row>
+          @if (vrchatNoteOpen) {
+            <div
+              class="vrchat-note"
+              transloco="settings.troubleshooting.debugReport.confirm.vrchatLogsDetail"
+              @vshrink
+            ></div>
+          }
+        </div>
       </div>
       <div class="pane-actions spread">
         <button #cancelButton class="btn btn-secondary" (click)="close()">

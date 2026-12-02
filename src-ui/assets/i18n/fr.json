@@ -2353,13 +2353,17 @@
       "debugReport": {
         "confirm": {
           "contents": "Cette action envoie vos journaux OyasumiVR, vos paramètres et les informations de votre système au développeur, pour l'aider à trouver la cause d'un problème. Vos mots de passe et identifiants de connexion ne seront PAS inclus.",
+          "steamvrLogs": "Inclure les journaux SteamVR",
           "title": "Envoyer un rapport de débogage ?",
-          "when": "N'envoyez un rapport de débogage que si le développeur vous le demande. Les rapports de débogage sont supprimés au bout de 5 jours."
+          "vrchatLogs": "Inclure les journaux VRChat",
+          "vrchatLogsDetail": "Les journaux de VRChat contiennent des erreurs et des événements du jeu qui peuvent aider à repérer des problèmes avec les fonctionnalités liées à VRChat. Ils contiennent aussi des informations personnelles, comme les personnes que vous avez rencontrées et les mondes que vous avez visités. Laissez cette option désactivée, sauf si le développeur vous les demande.",
+          "vrchatLogsMoreInfo": "Plus d'informations",
+          "when": "Les rapports de débogage sont supprimés au bout de 5 jours."
         },
         "done": {
           "copied": "Copié",
           "copy": "Copier le code",
-          "message": "Envoyez ce code au développeur :",
+          "message": "Le développeur n'a pas encore été prévenu. Demandez de l'aide sur Discord, décrivez votre problème et joignez ce code :",
           "title": "Rapport de débogage envoyé"
         },
         "failed": {

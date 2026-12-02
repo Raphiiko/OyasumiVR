@@ -1627,6 +1627,38 @@
       }
     },
     "troubleshooting": {
+      "debugReport": {
+        "confirm": {
+          "contents": "OyasumiVR 로그, 설정, 시스템 정보를 개발자에게 보내서 문제의 원인을 찾는 데 도움을 줘요. 비밀번호와 로그인 정보는 포함되지 않아요.",
+          "steamvrLogs": "SteamVR 로그 포함",
+          "title": "디버그 리포트를 업로드할까요?",
+          "vrchatLogs": "VRChat 로그 포함",
+          "vrchatLogsDetail": "VRChat 로그에는 게임의 오류와 이벤트가 기록되어 있어서 VRChat 관련 기능의 문제를 찾는 데 도움이 돼요. 하지만 만난 사람이나 방문한 월드 같은 개인 정보도 들어 있어요. 개발자가 요청하지 않았다면 꺼 두세요.",
+          "vrchatLogsMoreInfo": "자세히",
+          "when": "디버그 리포트는 5일 후에 삭제돼요."
+        },
+        "done": {
+          "copied": "복사됨",
+          "copy": "코드 복사",
+          "message": "아직 개발자에게 알림이 가지 않았어요. Discord에서 도움을 요청하고, 문제를 설명한 뒤 이 코드를 함께 보내 주세요:",
+          "title": "디버그 리포트를 업로드했어요"
+        },
+        "failed": {
+          "buildMessage": "OyasumiVR이 디버그 리포트를 만들지 못했어요. 다시 시도해 주세요.",
+          "message": "다시 시도하거나, 디버그 리포트를 파일로 저장해서 개발자에게 직접 보내 주세요.",
+          "save": "파일로 저장",
+          "title": "업로드에 실패했어요"
+        },
+        "saveFailed": "디버그 리포트를 저장하지 못했어요",
+        "saved": "디버그 리포트를 저장했어요",
+        "saving": "디버그 리포트 저장 중…",
+        "tooLarge": {
+          "message": "디버그 리포트를 파일로 저장해서 개발자에게 직접 보내 주세요.",
+          "title": "디버그 리포트가 너무 커서 업로드할 수 없어요"
+        },
+        "upload": "업로드",
+        "uploading": "디버그 리포트 업로드 중…"
+      },
       "tools": {
         "devTools": {
           "action": "DevTools 열기",

@@ -8,15 +8,23 @@ use tauri::{AppHandle, Manager};
 use super::{ReportSources, MAX_REPORT_BYTES, UPLOAD_URL};
 
 /// Builds a debug report and keeps it for `debug_report_upload` and `debug_report_save`.
+/// SteamVR and VRChat logs of the past 5 days go in, newest first, as far as the upload limit allows.
 /// Returns the zip size in bytes.
 #[tauri::command]
 #[specta::specta]
-pub async fn debug_report_create(app_handle: AppHandle, ui_state: Value) -> Result<usize, String> {
+pub async fn debug_report_create(
+    app_handle: AppHandle,
+    ui_state: Value,
+    include_steamvr_logs: bool,
+    include_vrchat_logs: bool,
+) -> Result<usize, String> {
     let path = app_handle.path();
     let sources = ReportSources {
         app_data_dir: path.app_data_dir().map_err(|e| e.to_string())?,
         log_dir: path.app_log_dir().map_err(|e| e.to_string())?,
         ui_state,
+        include_steamvr_logs,
+        include_vrchat_logs,
     };
     let size = super::create(sources).await.inspect_err(|e| {
         error!("[Core] Could not create the debug report: {e}");

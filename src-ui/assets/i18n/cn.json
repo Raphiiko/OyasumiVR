@@ -2353,13 +2353,17 @@
       "debugReport": {
         "confirm": {
           "contents": "这会将你的 OyasumiVR 日志、设置和系统详情发送给开发者，帮助查找问题原因。你的密码和登录信息不会包含在内。",
+          "steamvrLogs": "包含 SteamVR 日志",
           "title": "上传诊断报告？",
-          "when": "仅在开发者要求时上传诊断报告。诊断报告会在 5 天后删除。"
+          "vrchatLogs": "包含 VRChat 日志",
+          "vrchatLogsDetail": "VRChat 的日志记录了游戏中的错误和事件，有助于查找 VRChat 相关功能的问题。日志中也包含个人信息，例如你遇到的人和去过的世界。除非开发者要求，否则请保持关闭。",
+          "vrchatLogsMoreInfo": "更多信息",
+          "when": "诊断报告会在 5 天后删除。"
         },
         "done": {
           "copied": "已复制",
           "copy": "复制报告码",
-          "message": "将此报告码发送给开发者：",
+          "message": "开发者尚未收到通知。请在 Discord 上寻求帮助，描述你的问题，并附上此报告码：",
           "title": "诊断报告已上传"
         },
         "failed": {
