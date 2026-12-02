@@ -117,7 +117,21 @@
       "simple": "Einfacher modus"
     },
     "modeInfoModal": {
-      "title": "Helligkeitssteuerungsmodus"
+      "advanced": "Du stellst <b>jeden Teil selbst ein</b>, mit einem genauen Wert für beide. Für alle, die volle Kontrolle wollen.",
+      "advancedNoHardware": "Ohne Hardware-Steuerung stellst du nur <b>den Software-Teil</b> ein. Das Display bleibt auf voller Helligkeit.",
+      "brightness": "Helligkeit",
+      "demoHardware": "Hardware-Steuerung",
+      "hardware": "Hardware",
+      "hardwareDescription": "Dimmt das Display",
+      "previewHardware": "Hardware-Steuerung ausprobieren",
+      "simple": "Du bewegst <b>einen Regler</b>. OyasumiVR dimmt zuerst das Display und verdunkelt dann das Bild, sobald das Display am niedrigsten ist.",
+      "simpleNoHardware": "Du bewegst <b>einen Regler</b>. Ohne Hardware-Steuerung verdunkelt OyasumiVR nur das Bild.",
+      "software": "Software",
+      "softwareDescription": "Verdunkelt das Bild",
+      "supportedHeadsets": "Funktioniert mit Valve Index, Bigscreen Beyond, PlayStation VR2 und Steam Frame.",
+      "title": "Helligkeitssteuerungsmodus",
+      "tryOnHeadset": "Mit deinem Headset ausprobieren",
+      "unsupported": "Es ist nicht bekannt, ob dein Headset Hardware-Steuerung unterstützt."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "Nur aktivieren, wenn der Schlafmodus deaktiviert ist",

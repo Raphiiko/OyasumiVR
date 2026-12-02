@@ -124,7 +124,21 @@
       "simple": "Eenvoudige Modus"
     },
     "modeInfoModal": {
-      "title": "Modus voor Helderheidsregeling"
+      "advanced": "Je stelt <b>elk deel zelf in</b>, met een exacte waarde voor allebei. Voor als je volledige controle wilt.",
+      "advancedNoHardware": "Zonder hardwarebediening stel je alleen <b>het softwaredeel</b> in. Het scherm blijft op volle helderheid.",
+      "brightness": "Helderheid",
+      "demoHardware": "Hardwarebediening",
+      "hardware": "Hardware",
+      "hardwareDescription": "Dimt het scherm",
+      "previewHardware": "Hardwarebediening proberen",
+      "simple": "Je beweegt <b>één schuifregelaar</b>. OyasumiVR dimt eerst het scherm en maakt daarna het beeld donkerder, zodra het scherm op zijn laagst staat.",
+      "simpleNoHardware": "Je beweegt <b>één schuifregelaar</b>. Zonder hardwarebediening maakt OyasumiVR alleen het beeld donkerder.",
+      "software": "Software",
+      "softwareDescription": "Maakt het beeld donkerder",
+      "supportedHeadsets": "Werkt met de Valve Index, Bigscreen Beyond, PlayStation VR2 en Steam Frame.",
+      "title": "Modus voor Helderheidsregeling",
+      "tryOnHeadset": "Probeer het op je headset",
+      "unsupported": "Het is niet bekend of je headset hardwarebediening ondersteunt."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "Voer deze automatisering alleen uit terwijl de slaapmodus is uitgeschakeld",

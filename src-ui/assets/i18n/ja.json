@@ -124,7 +124,21 @@
       "simple": "シンプル"
     },
     "modeInfoModal": {
-      "title": "輝度調整モード"
+      "advanced": "<b>それぞれを個別に</b>正確な値で設定します。細かく制御したい方向けです。",
+      "advancedNoHardware": "ハードウェア制御がない場合は、<b>ソフトウェアの部分だけ</b>を設定します。ディスプレイは最大輝度のままです。",
+      "brightness": "輝度",
+      "demoHardware": "ハードウェア制御",
+      "hardware": "ハードウェア",
+      "hardwareDescription": "ディスプレイを暗くする",
+      "previewHardware": "ハードウェア制御をプレビュー",
+      "simple": "<b>スライダー1つ</b>で操作します。OyasumiVRはまずディスプレイを暗くし、ディスプレイが最低輝度になったら映像を暗くします。",
+      "simpleNoHardware": "<b>スライダー1つ</b>で操作します。ハードウェア制御がない場合、OyasumiVRは映像だけを暗くします。",
+      "software": "ソフトウェア",
+      "softwareDescription": "映像を暗くする",
+      "supportedHeadsets": "Valve Index、Bigscreen Beyond、PlayStation VR2、Steam Frameに対応しています。",
+      "title": "輝度調整モード",
+      "tryOnHeadset": "お使いのHMDで試す",
+      "unsupported": "お使いのHMDがハードウェア制御に対応しているかは確認されていません。"
     },
     "onlyWhenSleepModeDisabled": {
       "description": "睡眠モードが無効な場合のみ実行",
