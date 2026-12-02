@@ -13,7 +13,7 @@
       <div class="sliders">
         @if (tab === 'SIMPLE') {
           <div class="slider">
-            <app-slider [(value)]="simpleValue" />
+            <app-slider class="slider-simple" [(value)]="simpleValue" />
             <div class="slider-caption">
               {{ 'brightness-automations.modeInfoModal.brightness' | transloco }}
               {{ simpleValue }}%
@@ -59,9 +59,9 @@
         <div>
           <div class="part-name">
             {{ 'brightness-automations.modeInfoModal.hardware' | transloco }}
-            <span class="part-value">{{
-              hardware === null ? '-' : (hardware | number: '1.0-0') + '%'
-            }}</span>
+            @if (hardware !== null) {
+              <span class="part-value">{{ hardware | number: '1.0-0' }}%</span>
+            }
           </div>
           <div
             class="part-description"
@@ -122,15 +122,18 @@
       ></p>
     }
 
-    @if (tab === 'SIMPLE') {
-      <div class="demo-toggle" (click)="hasHardware = !hasHardware">
-        <label class="switch-toggle">
-          <input type="checkbox" [checked]="hasHardware" disabled />
-          <span class="switch-toggle-slider"></span>
-        </label>
-        <span transloco="brightness-automations.modeInfoModal.demoHardware"></span>
-      </div>
-    }
+    <!-- hidden rather than removed on the advanced tab, so the modal keeps its height -->
+    <div
+      class="demo-toggle"
+      [class.hidden]="tab === 'ADVANCED'"
+      (click)="hasHardware = !hasHardware"
+    >
+      <label class="switch-toggle">
+        <input type="checkbox" [checked]="hasHardware" disabled />
+        <span class="switch-toggle-slider"></span>
+      </label>
+      <span transloco="brightness-automations.modeInfoModal.demoHardware"></span>
+    </div>
 
     <p class="supported" transloco="brightness-automations.modeInfoModal.supportedHeadsets"></p>
   </div>

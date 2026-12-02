@@ -19,12 +19,18 @@ $software-color: #8b7cff;
   display: flex;
   flex-direction: column;
   justify-content: space-around;
+  // the slider track stops half a thumb short of its box, so pull the wires up to its end
+  margin-right: -0.625em;
 }
 
 .slider-caption {
   text-align: center;
   font-size: 0.8em;
   color: var(--color-text-4);
+}
+
+.slider-simple {
+  --color-primary: var(--color-text-2);
 }
 
 .slider-hardware {
@@ -97,10 +103,15 @@ $software-color: #8b7cff;
 
 .explanation {
   margin: 1em 0 0;
-  min-height: 3em;
+  // fits the longest explanation, so switching tabs does not resize the modal
+  min-height: 4.5em;
 }
 
 .demo-toggle {
+  &.hidden {
+    visibility: hidden;
+  }
+
   display: flex;
   align-items: center;
   gap: 0.5em;
