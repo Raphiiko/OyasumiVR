@@ -135,6 +135,7 @@ import { SteamService } from './services/steam.service';
 import { TooltipDirective } from './directives/tooltip.directive';
 import { SimpleBrightnessControlService } from './services/brightness-control/simple-brightness-control.service';
 import { DebugSleepDetectionDebuggerComponent } from './components/developer-debug-modal/debug-sleep-detection-debugger/debug-sleep-detection-debugger.component';
+import { BrightnessModeInfoModalComponent } from './components/brightness-mode-info-modal/brightness-mode-info-modal.component';
 import { BrightnessControlModalComponent } from './components/brightness-control-modal/brightness-control-modal.component';
 import { BrightnessControlSliderComponent } from './components/brightness-control-modal/brightness-control-slider/brightness-control-slider.component';
 import { ClickOutsideDirective } from './directives/click-outside.directive';
@@ -391,6 +392,7 @@ import { MigrationCoordinatorService } from './services/migration-coordinator.se
     WindowsPowerPolicyTabComponent,
     DebugSleepDetectionDebuggerComponent,
     BrightnessControlModalComponent,
+    BrightnessModeInfoModalComponent,
     BrightnessControlSliderComponent,
     ClickOutsideDirective,
     SettingsIntegrationsViewComponent,

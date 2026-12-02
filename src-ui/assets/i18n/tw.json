@@ -124,8 +124,21 @@
       "simple": "簡單模式"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR 提供兩種控制 VR 頭戴顯示器亮度的方式：軟體控制與硬體控制。\n\n軟體控制適用於所有頭戴顯示器。它會透過調整畫面亮度來改變 VR 頭戴顯示器的亮度。\n\n硬體控制僅適用於支援的頭戴顯示器（Valve Index、Bigscreen Beyond、PlayStation VR2）。它會在裝置支援的範圍內，直接調整頭戴顯示器螢幕的硬體亮度。\n\n在簡易模式下，OyasumiVR 會平滑地在軟體亮度與硬體亮度之間切換；若你的頭戴顯示器不支援硬體亮度控制，則僅會調整軟體亮度。\n\n如果你偏好更精細的控制，進階模式可讓你分別調整軟體亮度與硬體亮度，為兩者設定各自精確的亮度值。",
-      "title": "亮度控制模式"
+      "advanced": "你可以<b>分別設定每個部分</b>，為兩者設定精確的數值。適合想要完全掌控的使用者。",
+      "advancedNoHardware": "沒有硬體控制時，你只需設定<b>軟體部分</b>。顯示器會維持最高亮度。",
+      "brightness": "亮度",
+      "demoHardware": "硬體控制",
+      "hardware": "硬體",
+      "hardwareDescription": "調暗顯示器",
+      "previewHardware": "預覽硬體控制",
+      "simple": "你只需移動<b>一個滑桿</b>。OyasumiVR 會先調暗顯示器，等顯示器降到最低後，再調暗畫面。",
+      "simpleNoHardware": "你只需移動<b>一個滑桿</b>。沒有硬體控制時，OyasumiVR 只會調暗畫面。",
+      "software": "軟體",
+      "softwareDescription": "調暗畫面",
+      "supportedHeadsets": "支援 Valve Index、Bigscreen Beyond、PlayStation VR2 和 Steam Frame。",
+      "title": "亮度控制模式",
+      "tryOnHeadset": "在你的頭戴顯示器上試試看",
+      "unsupported": "尚未確認你的頭戴顯示器是否支援硬體控制。"
     },
     "onlyWhenSleepModeDisabled": {
       "description": "僅在睡眠模式關閉時執行此自動化",

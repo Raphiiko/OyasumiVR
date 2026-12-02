@@ -1,9 +1,8 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import {
-  ConfirmModalComponent,
-  ConfirmModalInputModel,
-  ConfirmModalOutputModel,
-} from '../confirm-modal/confirm-modal.component';
+  BrightnessModeInfoModalComponent,
+  BrightnessModeInfoModalInputModel,
+} from '../brightness-mode-info-modal/brightness-mode-info-modal.component';
 import { BrightnessAutomationsConfig } from '../../models/automations';
 import { ModalService } from '../../services/modal.service';
 import { AutomationConfigService } from '../../services/automation-config.service';
@@ -32,11 +31,8 @@ export class BrightnessAdvancedModeToggleComponent {
   }
   showModeInfoModal() {
     this.modalService
-      .addModal<ConfirmModalInputModel, ConfirmModalOutputModel>(ConfirmModalComponent, {
-        title: 'brightness-automations.modeInfoModal.title',
-        message: 'brightness-automations.modeInfoModal.message',
-        confirmButtonText: 'shared.modals.ok',
-        showCancel: false,
+      .addModal<BrightnessModeInfoModalInputModel, void>(BrightnessModeInfoModalComponent, {
+        advancedMode: this.advancedMode,
       })
       .subscribe();
   }

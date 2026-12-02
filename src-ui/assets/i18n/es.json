@@ -123,8 +123,21 @@
       "simple": "Modo simple"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR dispone de dos métodos para controlar el brillo de tu visor de RV: Control por software y control por hardware:\n\nEl control por software está disponible para todos los cascos. Ajusta el brillo de tu visor de RV ajustando el brillo de la imagen.\n\nEl control por hardware sólo está disponible para los cascos compatibles (Valve Index, Bigscreen Beyond). Ajusta el brillo de la pantalla de tus cascos directamente dentro del rango soportado.\n\nEn el modo simple, OyasumiVR hará una transición suave entre el control del brillo por software y por hardware, o sólo el brillo por software si el brillo por hardware no está soportado.\n\nSi prefieres el control directo, el modo avanzado te permite controlar tanto el brillo del software como el del hardware por separado, permitiéndote establecer los valores exactos de brillo para cada uno.",
-      "title": "Modo de control de brillo"
+      "advanced": "Ajustas <b>cada parte tú mismo</b>, con un valor exacto para ambas. Para cuando quieres control total.",
+      "advancedNoHardware": "Sin control por hardware, solo ajustas <b>la parte de software</b>. La pantalla se mantiene al máximo brillo.",
+      "brightness": "Brillo",
+      "demoHardware": "Control por hardware",
+      "hardware": "Hardware",
+      "hardwareDescription": "Atenúa la pantalla",
+      "previewHardware": "Probar el control por hardware",
+      "simple": "Mueves <b>un solo control deslizante</b>. OyasumiVR atenúa primero la pantalla y, cuando la pantalla llega a su mínimo, oscurece la imagen.",
+      "simpleNoHardware": "Mueves <b>un solo control deslizante</b>. Sin control por hardware, OyasumiVR solo oscurece la imagen.",
+      "software": "Software",
+      "softwareDescription": "Oscurece la imagen",
+      "supportedHeadsets": "Funciona con Valve Index, Bigscreen Beyond, PlayStation VR2 y Steam Frame.",
+      "title": "Modo de control de brillo",
+      "tryOnHeadset": "Pruébalo en tu visor",
+      "unsupported": "No se sabe si tu visor admite el control por hardware."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "Ejecute esta automatización sólo cuando el modo sueño esté desactivado.",

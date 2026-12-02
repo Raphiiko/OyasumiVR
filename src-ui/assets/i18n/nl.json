@@ -124,8 +124,21 @@
       "simple": "Eenvoudige Modus"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR kan de helderheid van je VR headset op twee manieren regelen: softwarematig en hardwarematig.\n\nSoftwarematige regeling is beschikbaar voor elke headset. Deze past de helderheid aan door de helderheid van het beeld aan te passen.\n\nHardwarematige regeling is alleen beschikbaar voor ondersteunde headsets (Valve Index, Bigscreen Beyond, PlayStation VR2). Deze past de helderheid van het scherm in je headset direct aan, binnen het ondersteunde bereik.\n\nIn de eenvoudige modus schakelt OyasumiVR vloeiend tussen software- en hardwarehelderheid, of gebruikt het alleen softwarehelderheid als hardwarehelderheid niet wordt ondersteund.\n\nAls je liever directe controle hebt, kun je in de geavanceerde modus software- en hardwarehelderheid los van elkaar regelen, zodat je voor beide exacte waarden kunt instellen.",
-      "title": "Modus voor Helderheidsregeling"
+      "advanced": "Je stelt <b>elk deel zelf in</b>, met een exacte waarde voor allebei. Voor als je volledige controle wilt.",
+      "advancedNoHardware": "Zonder hardwarebediening stel je alleen <b>het softwaredeel</b> in. Het scherm blijft op volle helderheid.",
+      "brightness": "Helderheid",
+      "demoHardware": "Hardwarebediening",
+      "hardware": "Hardware",
+      "hardwareDescription": "Dimt het scherm",
+      "previewHardware": "Hardwarebediening proberen",
+      "simple": "Je beweegt <b>één schuifregelaar</b>. OyasumiVR dimt eerst het scherm en maakt daarna het beeld donkerder, zodra het scherm op zijn laagst staat.",
+      "simpleNoHardware": "Je beweegt <b>één schuifregelaar</b>. Zonder hardwarebediening maakt OyasumiVR alleen het beeld donkerder.",
+      "software": "Software",
+      "softwareDescription": "Maakt het beeld donkerder",
+      "supportedHeadsets": "Werkt met de Valve Index, Bigscreen Beyond, PlayStation VR2 en Steam Frame.",
+      "title": "Modus voor Helderheidsregeling",
+      "tryOnHeadset": "Probeer het op je headset",
+      "unsupported": "Het is niet bekend of je headset hardwarebediening ondersteunt."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "Voer deze automatisering alleen uit terwijl de slaapmodus is uitgeschakeld",

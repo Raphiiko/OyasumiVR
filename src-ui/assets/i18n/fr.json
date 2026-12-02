@@ -124,8 +124,21 @@
       "simple": "Mode simple"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR dispose de deux méthodes pour contrôler la luminosité de votre casque VR : le contrôle logiciel et le contrôle matériel.\n\nLe contrôle logiciel est disponible pour tous les casques. Il ajuste la luminosité de votre casque VR en modifiant la luminosité de l'image.\n\nLe contrôle matériel n'est disponible que pour les casques compatibles (Valve Index, Bigscreen Beyond, PlayStation VR2). Il ajuste directement la luminosité de l'écran de votre casque, dans la plage prise en charge.\n\nEn mode simple, OyasumiVR passe en douceur du contrôle de la luminosité logicielle à celui de la luminosité matérielle, ou utilise uniquement la luminosité logicielle si la luminosité matérielle n'est pas prise en charge.\n\nSi vous préférez un contrôle direct, le mode avancé vous permet de régler la luminosité logicielle et la luminosité matérielle séparément, avec une valeur exacte pour chacune.",
-      "title": "Mode de contrôle de la luminosité"
+      "advanced": "Vous réglez <b>chaque partie vous-même</b>, avec une valeur exacte pour les deux. Pour un contrôle total.",
+      "advancedNoHardware": "Sans contrôle matériel, vous ne réglez que <b>la partie logicielle</b>. L'écran reste à pleine luminosité.",
+      "brightness": "Luminosité",
+      "demoHardware": "Contrôle matériel",
+      "hardware": "Matériel",
+      "hardwareDescription": "Baisse la luminosité de l'écran",
+      "previewHardware": "Aperçu du contrôle matériel",
+      "simple": "Vous déplacez <b>un seul curseur</b>. OyasumiVR baisse d'abord la luminosité de l'écran, puis assombrit l'image une fois l'écran à son minimum.",
+      "simpleNoHardware": "Vous déplacez <b>un seul curseur</b>. Sans contrôle matériel, OyasumiVR assombrit seulement l'image.",
+      "software": "Logiciel",
+      "softwareDescription": "Assombrit l'image",
+      "supportedHeadsets": "Fonctionne avec le Valve Index, le Bigscreen Beyond, le PlayStation VR2 et le Steam Frame.",
+      "title": "Mode de contrôle de la luminosité",
+      "tryOnHeadset": "Essayez-le sur votre casque",
+      "unsupported": "La prise en charge du contrôle matériel n'est pas confirmée pour votre casque."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "N'exécuter cette automatisation que lorsque le mode sommeil est désactivé",

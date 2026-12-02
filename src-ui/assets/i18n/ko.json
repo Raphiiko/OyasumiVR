@@ -120,8 +120,21 @@
       "simple": "단순 모드"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR에는 VR 헤드셋의 밝기를 제어하는 두 가지 방식이 있어요: 각각 소프트웨어 제어 방식과 하드웨어 제어 방식이에요:\n\n소프트웨어 제어는 모든 헤드셋에서 사용할 수 있어요. 이미지의 밝기를 조절하여 VR 헤드셋의 밝기를 조절합니다.\n\n하드웨어 제어는 지원되는 헤드셋( Valve Index, Bigscreen Beyond)에서만 사용할 수 있어요. 지원되는 범위 내에서 헤드셋 디스플레이의 밝기를 직접 조절합니다.\n\n단순 모드에서는 OyasumiVR이 소프트웨어와 하드웨어 밝기를 유연하게 제어하며, 하드웨어 밝기가 지원되지 않는 경우 소프트웨어 밝기로만 제어합니다. \n\n직접적인 제어를 선호하는 경우 고급 모드를 사용하면 소프트웨어와 하드웨어 밝기를 각각 개별적으로 제어할 수 있어 각각에 대한 정확한 밝기 값을 설정할 수 있습니다.",
-      "title": "밝기 제어 모드"
+      "advanced": "<b>각 부분을 직접</b> 정확한 값으로 설정해요. 완전히 직접 제어하고 싶을 때 사용하세요.",
+      "advancedNoHardware": "하드웨어 제어가 없으면 <b>소프트웨어 부분만</b> 설정해요. 디스플레이는 최대 밝기로 유지돼요.",
+      "brightness": "밝기",
+      "demoHardware": "하드웨어 제어",
+      "hardware": "하드웨어",
+      "hardwareDescription": "디스플레이를 어둡게 해요",
+      "previewHardware": "하드웨어 제어 미리 보기",
+      "simple": "<b>슬라이더 하나</b>만 움직이면 돼요. OyasumiVR이 먼저 디스플레이를 어둡게 하고, 디스플레이가 가장 어두워지면 화면을 어둡게 해요.",
+      "simpleNoHardware": "<b>슬라이더 하나</b>만 움직이면 돼요. 하드웨어 제어가 없으면 OyasumiVR은 화면만 어둡게 해요.",
+      "software": "소프트웨어",
+      "softwareDescription": "화면을 어둡게 해요",
+      "supportedHeadsets": "Valve Index, Bigscreen Beyond, PlayStation VR2, Steam Frame에서 작동해요.",
+      "title": "밝기 제어 모드",
+      "tryOnHeadset": "내 헤드셋에서 사용해 보기",
+      "unsupported": "사용 중인 헤드셋이 하드웨어 제어를 지원하는지 확인되지 않았어요."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "수면 모드가 비활성화된 상태에서만 이 자동화 기능을 실행해요.",

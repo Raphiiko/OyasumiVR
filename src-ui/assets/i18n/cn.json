@@ -124,8 +124,21 @@
       "simple": "简单模式"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR 有两种控制 VR 头显亮度的方法：软件控制和硬件控制：\n\n软件控制适用于所有头显。它通过调整图像亮度来调整 VR 头显的亮度。\n\n硬件控制仅适用于支持的头显（Valve Index、Bigscreen Beyond、PlayStation VR2）。它会在支持的范围内直接调整头显显示器的亮度。\n\n在简单模式下，OyasumiVR 会在软件亮度和硬件亮度之间平滑过渡；如果不支持硬件亮度，则只控制软件亮度。\n\n如果你更喜欢直接控制，高级模式允许你分别控制软件亮度和硬件亮度，并为两者设置精确的亮度值。",
-      "title": "亮度调节模式"
+      "advanced": "你可以<b>分别设置每一部分</b>，为两者设定精确的数值。适合想要完全掌控的用户。",
+      "advancedNoHardware": "没有硬件控制时，你只需设置<b>软件部分</b>。显示屏会保持最高亮度。",
+      "brightness": "亮度",
+      "demoHardware": "硬件控制",
+      "hardware": "硬件",
+      "hardwareDescription": "调暗显示屏",
+      "previewHardware": "预览硬件控制",
+      "simple": "你只需移动<b>一个滑块</b>。OyasumiVR 会先调暗显示屏，等显示屏降到最低后，再调暗画面。",
+      "simpleNoHardware": "你只需移动<b>一个滑块</b>。没有硬件控制时，OyasumiVR 只会调暗画面。",
+      "software": "软件",
+      "softwareDescription": "调暗画面",
+      "supportedHeadsets": "支持 Valve Index、Bigscreen Beyond、PlayStation VR2 和 Steam Frame。",
+      "title": "亮度调节模式",
+      "tryOnHeadset": "在你的头显上试试",
+      "unsupported": "尚不确定你的头显是否支持硬件控制。"
     },
     "onlyWhenSleepModeDisabled": {
       "description": "仅在睡眠模式关闭时运行此自动化",

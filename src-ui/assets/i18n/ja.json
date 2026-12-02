@@ -124,8 +124,21 @@
       "simple": "シンプル"
     },
     "modeInfoModal": {
-      "message": "ソフトウェアかハードウェアを制御する方法があります。\n\nソフトウェア制御は画面に表示される映像の明るさを調整します。これは全てのHMDで利用可能です。\n\nハードウェア制御はHMDの輝度を直接調整します。サポートされているHMD(Valve Index, Bigscreen Beyond, PlayStation VR2など)でのみ利用可能です。\n\nシンプルモードではソフトウェアとハードウェアの明るさのバランスを自動的に変更します。ただし、サポート外のHMDを使用している場合はソフトウェア側のみ制御されます。\n\n高度なモードではそれぞれ任意の値が設定可能です。",
-      "title": "輝度調整モード"
+      "advanced": "<b>それぞれを個別に</b>正確な値で設定します。細かく制御したい方向けです。",
+      "advancedNoHardware": "ハードウェア制御がない場合は、<b>ソフトウェアの部分だけ</b>を設定します。ディスプレイは最大輝度のままです。",
+      "brightness": "輝度",
+      "demoHardware": "ハードウェア制御",
+      "hardware": "ハードウェア",
+      "hardwareDescription": "ディスプレイを暗くする",
+      "previewHardware": "ハードウェア制御をプレビュー",
+      "simple": "<b>スライダー1つ</b>で操作します。OyasumiVRはまずディスプレイを暗くし、ディスプレイが最低輝度になったら映像を暗くします。",
+      "simpleNoHardware": "<b>スライダー1つ</b>で操作します。ハードウェア制御がない場合、OyasumiVRは映像だけを暗くします。",
+      "software": "ソフトウェア",
+      "softwareDescription": "映像を暗くする",
+      "supportedHeadsets": "Valve Index、Bigscreen Beyond、PlayStation VR2、Steam Frameに対応しています。",
+      "title": "輝度調整モード",
+      "tryOnHeadset": "お使いのHMDで試す",
+      "unsupported": "お使いのHMDがハードウェア制御に対応しているかは確認されていません。"
     },
     "onlyWhenSleepModeDisabled": {
       "description": "睡眠モードが無効な場合のみ実行",

@@ -1,0 +1,154 @@
+<div class="pane modal modal-md" @fadeUp>
+  <div class="pane-title" transloco="brightness-automations.modeInfoModal.title"></div>
+  <div class="tab-bar">
+    <div class="tab" [class.active]="tab === 'SIMPLE'" (click)="tab = 'SIMPLE'">
+      <div class="tab-label" transloco="brightness-automations.mode.simple"></div>
+    </div>
+    <div class="tab" [class.active]="tab === 'ADVANCED'" (click)="tab = 'ADVANCED'">
+      <div class="tab-label" transloco="brightness-automations.mode.advanced"></div>
+    </div>
+  </div>
+  <div class="pane-content">
+    <div class="stage">
+      @if (tab === 'SIMPLE') {
+        <div class="slider-simple">
+          <app-slider [(value)]="simpleValue" />
+          <div class="slider-caption">
+            {{ 'brightness-automations.modeInfoModal.brightness' | transloco }}
+            {{ simpleValue }}%
+          </div>
+        </div>
+      } @else {
+        <app-slider
+          class="slider-hardware"
+          [class.off]="hardware === null"
+          [min]="hardwareMin"
+          [(value)]="advancedHardware"
+        />
+        <app-slider class="slider-software" [(value)]="advancedSoftware" />
+      }
+
+      <!-- 120 units tall over both stage rows: row centres sit at 24 and 96, the middle at 60 -->
+      <svg class="wires" viewBox="0 0 34 120" preserveAspectRatio="none">
+        <path
+          class="wire-hardware"
+          [class.off]="hardware === null"
+          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 24 34 24' : 'M0 24 H34'"
+        />
+        <path
+          class="wire-software"
+          [attr.d]="tab === 'SIMPLE' ? 'M0 60 C17 60 17 96 34 96' : 'M0 96 H34'"
+        />
+      </svg>
+
+      <div class="part part-hardware" [class.off]="hardware === null">
+        <svg width="58" height="40" viewBox="0 0 64 44">
+          <rect
+            x="1"
+            y="1"
+            width="62"
+            height="42"
+            rx="6"
+            fill="#3a2a2e"
+            stroke="#ff8fa1"
+            stroke-width="2"
+          />
+          <rect x="5" y="5" width="54" height="34" rx="3" fill="#251c20" />
+          <g fill="#ff5370" [attr.opacity]="pixelOpacity">
+            @for (pixel of pixels; track $index) {
+              <rect [attr.x]="pixel.x" [attr.y]="pixel.y" width="6.4" height="5.4" rx="1" />
+            }
+          </g>
+        </svg>
+        <div>
+          <div class="part-name">
+            {{ 'brightness-automations.modeInfoModal.hardware' | transloco }}
+            @if (hardware !== null) {
+              <span class="part-value">{{ hardware | number: '1.0-0' }}%</span>
+            }
+          </div>
+          <div
+            class="part-description"
+            transloco="brightness-automations.modeInfoModal.hardwareDescription"
+          ></div>
+        </div>
+      </div>
+
+      <div class="part part-software">
+        <svg width="58" height="40" viewBox="0 0 64 44">
+          <clipPath id="brightness-mode-info-image-clip">
+            <rect x="1" y="1" width="62" height="42" rx="6" />
+          </clipPath>
+          <g clip-path="url(#brightness-mode-info-image-clip)">
+            <rect x="1" y="1" width="62" height="42" fill="#2f3550" />
+            <circle cx="47" cy="13" r="5" fill="#ffe08a" />
+            <path d="M1 34 L18 18 L30 29 L39 21 L63 38 V43 H1 Z" fill="#5d6a9a" />
+            <rect x="1" y="1" width="62" height="42" fill="#000" [attr.opacity]="shadeOpacity" />
+          </g>
+          <rect
+            x="1"
+            y="1"
+            width="62"
+            height="42"
+            rx="6"
+            fill="none"
+            stroke="#b3a9ff"
+            stroke-width="2"
+          />
+        </svg>
+        <div>
+          <div class="part-name">
+            {{ 'brightness-automations.modeInfoModal.software' | transloco }}
+            <span class="part-value">{{ software | number: '1.0-0' }}%</span>
+          </div>
+          <div
+            class="part-description"
+            transloco="brightness-automations.modeInfoModal.softwareDescription"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- every variant takes up space, so the modal keeps the height of the longest one -->
+    <div class="explanation">
+      @for (key of explanationKeys; track key) {
+        <p [class.active]="key === explanationKey" [innerHTML]="key | transloco"></p>
+      }
+    </div>
+
+    @if (support === 'UNSUPPORTED') {
+      <!-- the alert keeps whitespace, so the text and link sit flush in one span -->
+      <app-alert severity="info" class="unsupported"
+        ><span
+          >{{ 'brightness-automations.modeInfoModal.unsupported' | transloco }}&#32;<a
+            [routerLink]="['dashboard', 'deviceManager', 'device', hmdId]"
+            (click)="close()"
+            transloco="brightness-automations.modeInfoModal.tryOnHeadset"
+          ></a></span
+      ></app-alert>
+    }
+    @if (support !== 'SUPPORTED') {
+      <div class="settings">
+        <app-setting-row
+          [label]="
+            'brightness-automations.modeInfoModal.' +
+            (support === 'UNSUPPORTED' ? 'previewHardware' : 'demoHardware')
+          "
+          [description]="
+            support === 'UNSUPPORTED'
+              ? ''
+              : 'brightness-automations.modeInfoModal.supportedHeadsets'
+          "
+        >
+          <label class="switch-toggle">
+            <input type="checkbox" [checked]="hasHardware" (change)="hasHardware = !hasHardware" />
+            <span class="switch-toggle-slider"></span>
+          </label>
+        </app-setting-row>
+      </div>
+    }
+  </div>
+  <div class="pane-actions spread">
+    <button class="btn btn-primary" (click)="close()" transloco="shared.modals.ok"></button>
+  </div>
+</div>

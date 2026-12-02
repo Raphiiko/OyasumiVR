@@ -117,8 +117,21 @@
       "simple": "Einfacher modus"
     },
     "modeInfoModal": {
-      "message": "OyasumiVR hat zwei Methoden um die Helligkeit deines VR Headsets anzupassen: Softwaresteuerung und Hardwaresteuerung:\n\nSoftwaresteuerung ist für jedes Headset verfügbar. Sie beeinflusst die Helligkeit deines Headsets indem sie die Helligkeit des Bildes anpasst.\n\nHardwaresteuerung ist nur für kompatible Headset verfügbar (Valve Index, Bigscreen Beyond). Sie beeinflusst die Helligkeit deines Headsets indem sie direkt die Helligkeit des Displays in deinem Headset innerhalb der unterstützten Reichweite anpasst.\n\nIm einfachen Modus wechselt OyasumiVR flüssig zwischen Hardware- und Softwaresteuerung, oder benutzt nur Softwaresteuerung falls Hardwaresteuerung nicht unterstützt ist.\n\nWenn du direkte Kontrolle bevorzugsts, kannst du im erweiterten Modus sowohl Hardware- als auch Softwaresteuerung seperat auf die exakt von dir gewünschten Werte einstellen.",
-      "title": "Helligkeitssteuerungsmodus"
+      "advanced": "Du stellst <b>jeden Teil selbst ein</b>, mit einem genauen Wert für beide. Für alle, die volle Kontrolle wollen.",
+      "advancedNoHardware": "Ohne Hardware-Steuerung stellst du nur <b>den Software-Teil</b> ein. Das Display bleibt auf voller Helligkeit.",
+      "brightness": "Helligkeit",
+      "demoHardware": "Hardware-Steuerung",
+      "hardware": "Hardware",
+      "hardwareDescription": "Dimmt das Display",
+      "previewHardware": "Hardware-Steuerung ausprobieren",
+      "simple": "Du bewegst <b>einen Regler</b>. OyasumiVR dimmt zuerst das Display und verdunkelt dann das Bild, sobald das Display am niedrigsten ist.",
+      "simpleNoHardware": "Du bewegst <b>einen Regler</b>. Ohne Hardware-Steuerung verdunkelt OyasumiVR nur das Bild.",
+      "software": "Software",
+      "softwareDescription": "Verdunkelt das Bild",
+      "supportedHeadsets": "Funktioniert mit Valve Index, Bigscreen Beyond, PlayStation VR2 und Steam Frame.",
+      "title": "Helligkeitssteuerungsmodus",
+      "tryOnHeadset": "Mit deinem Headset ausprobieren",
+      "unsupported": "Es ist nicht bekannt, ob dein Headset Hardware-Steuerung unterstützt."
     },
     "onlyWhenSleepModeDisabled": {
       "description": "Nur aktivieren, wenn der Schlafmodus deaktiviert ist",
