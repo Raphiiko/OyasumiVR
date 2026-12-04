@@ -576,6 +576,7 @@ fn specta_builder() -> tauri_specta::Builder<Wry> {
             openvr::commands::openvr_set_analog_color_temp,
             openvr::commands::openvr_set_app_framelimit,
             openvr::commands::openvr_get_app_framelimit,
+            openvr::commands::openvr_driver_debug_request,
             openvr::sleeping_pose::commands::sleeping_pose_get,
             openvr::sleeping_pose::commands::sleeping_pose_force,
             openvr::sleeping_pose::commands::sleeping_pose_set_debug,

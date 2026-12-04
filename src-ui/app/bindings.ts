@@ -27,6 +27,7 @@ export const commands = {
 	openvrSetAnalogColorTemp: (temperature: number | null) => typedError<[number, number, number], string>(__TAURI_INVOKE("openvr_set_analog_color_temp", { temperature })),
 	openvrSetAppFramelimit: (appId: number, limits: OVRFrameLimits | null) => typedError<null, string>(__TAURI_INVOKE("openvr_set_app_framelimit", { appId, limits })),
 	openvrGetAppFramelimit: (appId: number) => typedError<OVRFrameLimits | null, string>(__TAURI_INVOKE("openvr_get_app_framelimit", { appId })),
+	openvrDriverDebugRequest: (deviceIndex: number, request: string) => typedError<string, string>(__TAURI_INVOKE("openvr_driver_debug_request", { deviceIndex, request })),
 	sleepingPoseGet: () => __TAURI_INVOKE<SleepingPose>("sleeping_pose_get"),
 	sleepingPoseForce: (pose: SleepingPose) => __TAURI_INVOKE<void>("sleeping_pose_force", { pose }),
 	/**  Starts or stops `SleepingPoseDebugEvent` with the geometry of every classification. */
