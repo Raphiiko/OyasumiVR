@@ -21,6 +21,7 @@ with [SemVer](https://semver.org/) prerelease suffixes:
 
 - A maximum brightness setting for each Steam Frame, from 100% to 125%
 - Opening a device's page by clicking it in the device list on the overview
+- Turning off controllers and trackers connected through openhouse Doorman dongles
 
 ### Changed
 
