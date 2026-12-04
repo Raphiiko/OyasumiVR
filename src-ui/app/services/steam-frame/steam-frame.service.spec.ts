@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frameControllerOverrides, SteamFrameService } from './steam-frame.service';
-import { of } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { DMKnownDevice } from '../../models/device-manager';
 import { OVRDevice } from '../../models/ovr-device';
 import { SteamFrameConnectionState, SteamFramePairing } from '../../models/steam-frame';
@@ -247,52 +247,139 @@ describe('SteamFrameService controller turn-off', () => {
     isTurningOff: false,
   };
 
-  function setup(disconnect: () => Promise<boolean>) {
-    const openvr = { devices: of([frameController]), setTurningOff: vi.fn() };
+  async function setup(devices: OVRDevice[] = [frameController], disconnect: Handler = () => null) {
+    handlers['steam_frame_get_connection_states'] = () => [
+      {
+        pairingId: storedPairing.id,
+        status: 'connected',
+        address: storedPairing.address,
+        certPin: storedPairing.certPin,
+        helperVersion: storedPairing.helperVersion,
+        controllers: [{ serial: 'FRAME-L', connected: true }],
+      },
+    ];
+    handlers['steam_frame_disconnect_controller'] = disconnect;
+    const devices$ = new BehaviorSubject<OVRDevice[]>(devices);
+    const localOpenvr = {
+      devices: devices$.asObservable(),
+      setOverrides: vi.fn(),
+      setTurningOff: vi.fn(),
+    };
     const toasts = new ToastService();
-    const service = new SteamFrameService(openvr as any, toasts);
-    const disconnectController = vi
-      .spyOn(service, 'disconnectController')
-      .mockImplementation(disconnect);
-    return { service, openvr, toasts, disconnectController };
+    const service = new SteamFrameService(localOpenvr as any, toasts);
+    await service.init();
+    return { service, openvr: localOpenvr, devices$, toasts };
   }
 
   it('turns off the current device for a copy held from before the helper reported', async () => {
-    const { service, disconnectController } = setup(async () => true);
+    const { service, openvr } = await setup();
     const stale: OVRDevice = { ...frameController, powerMethod: 'None', canPowerOff: false };
     expect(await service.turnOffDevices([stale])).toEqual([frameController]);
-    expect(disconnectController).toHaveBeenCalledExactlyOnceWith('FRAME-L');
-  });
-
-  it('sends one disconnect for requests that overlap', async () => {
-    const { service, disconnectController } = setup(async () => true);
-    const results = await Promise.all([
-      service.turnOffDevices([frameController]),
-      service.turnOffDevices([frameController]),
+    expect(calls('steam_frame_disconnect_controller')).toEqual([
+      { pairingId: storedPairing.id, serial: 'FRAME-L' },
     ]);
-    expect(disconnectController).toHaveBeenCalledOnce();
-    expect(results.flat()).toHaveLength(1);
+    expect(openvr.setTurningOff).toHaveBeenCalledExactlyOnceWith(3, true);
   });
 
-  it('shows no failure for a second press while the first disconnect is on its way', async () => {
-    let reply!: (sent: boolean) => void;
-    const { service, toasts } = setup(() => new Promise((resolve) => (reply = resolve)));
-    const toast = vi.spyOn(toasts, 'show');
-    const first = service.turnOffDeviceForUser(frameController, 'Left');
-    await vi.waitFor(() => expect(reply).toBeDefined());
+  it.each([
+    ['a disconnected controller', [{ ...frameController, isConnected: false }]],
+    ['a non-powerable controller', [{ ...frameController, canPowerOff: false }]],
+    ['a controller that is already turning off', [{ ...frameController, isTurningOff: true }]],
+    ['a missing controller', []],
+  ] as const)('skips %s without showing a failure toast', async (_, devices) => {
+    const { service, openvr, toasts } = await setup([...devices]);
+    const showToast = vi.spyOn(toasts, 'show');
+
     expect(await service.turnOffDeviceForUser(frameController, 'Left')).toEqual([]);
-    reply(true);
-    expect(await first).toEqual([frameController]);
-    expect(toast).not.toHaveBeenCalled();
+    expect(calls('steam_frame_disconnect_controller')).toEqual([]);
+    expect(openvr.setTurningOff).not.toHaveBeenCalled();
+    expect(showToast).not.toHaveBeenCalled();
   });
 
-  it('marks the controller busy only once the disconnect went out', async () => {
-    const failed = setup(async () => false);
-    expect(await failed.service.turnOffDevices([frameController])).toEqual([]);
-    expect(failed.openvr.setTurningOff).not.toHaveBeenCalled();
+  it('sends one disconnect for overlapping presses and hides duplicate press toasts', async () => {
+    const called = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<null>();
+    const { service, toasts } = await setup([frameController], () => {
+      called.resolve();
+      return pending.promise;
+    });
+    const showToast = vi.spyOn(toasts, 'show');
 
-    const sent = setup(async () => true);
-    await sent.service.turnOffDevices([frameController]);
-    expect(sent.openvr.setTurningOff).toHaveBeenCalledExactlyOnceWith(3, true);
+    const first = service.turnOffDeviceForUser(frameController, 'Left');
+    const sameTurn = service.turnOffDeviceForUser(frameController, 'Left');
+    await called.promise;
+    const whileInFlight = service.turnOffDeviceForUser(frameController, 'Left');
+
+    expect(await sameTurn).toEqual([]);
+    expect(await whileInFlight).toEqual([]);
+
+    pending.resolve(null);
+    expect(await first).toEqual([frameController]);
+    expect(calls('steam_frame_disconnect_controller')).toHaveLength(1);
+    expect(showToast).not.toHaveBeenCalled();
+  });
+
+  it('shows only one failure toast when same-turn presses hit an immediate disconnect failure', async () => {
+    const { service, toasts } = await setup([frameController], () => {
+      throw new Error('ipc closed');
+    });
+    const showToast = vi.spyOn(toasts, 'show');
+
+    const results = await Promise.all([
+      service.turnOffDeviceForUser(frameController, 'Left'),
+      service.turnOffDeviceForUser(frameController, 'Left'),
+    ]);
+
+    expect(results).toEqual([[], []]);
+    expect(calls('steam_frame_disconnect_controller')).toHaveLength(1);
+    expect(showToast).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['a helper error reply', 'writeFailed'],
+    ['an unexpected IPC Error', new Error('ipc closed')],
+  ] as const)(
+    'leaves the controller unbusy, shows the helper toast, and allows retry after %s',
+    async (_, failure) => {
+      let attempts = 0;
+      const { service, openvr, toasts } = await setup([frameController], () => {
+        attempts++;
+        if (attempts === 1) throw failure;
+        return null;
+      });
+      const showToast = vi.spyOn(toasts, 'show');
+
+      expect(await service.turnOffDeviceForUser(frameController, 'Left')).toEqual([]);
+      expect(openvr.setTurningOff).not.toHaveBeenCalled();
+      expect(showToast).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          type: 'error',
+          message: 'toasts.devicePower.turnOffFailed.frameHelperFailed',
+        })
+      );
+
+      expect(await service.turnOffDeviceForUser(frameController, 'Left')).toEqual([
+        frameController,
+      ]);
+      expect(calls('steam_frame_disconnect_controller')).toHaveLength(2);
+      expect(openvr.setTurningOff).toHaveBeenCalledExactlyOnceWith(3, true);
+    }
+  );
+
+  it('skips marking the index busy when a different device replaces it mid-request', async () => {
+    const called = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<null>();
+    const { service, openvr, devices$ } = await setup([frameController], () => {
+      called.resolve();
+      return pending.promise;
+    });
+
+    const request = service.turnOffDevices([frameController]);
+    await called.promise;
+    devices$.next([{ ...frameController, serialNumber: 'OTHER-DEVICE' }]);
+    pending.resolve(null);
+
+    expect(await request).toEqual([frameController]);
+    expect(openvr.setTurningOff).not.toHaveBeenCalled();
   });
 });
