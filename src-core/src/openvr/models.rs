@@ -156,10 +156,12 @@ pub struct OVRDevice {
 
 /// How OyasumiVR turns the device off, as far as OpenVR shows it. The UI sets `SteamFrame` for
 /// the controllers a paired Steam Frame's helper reports.
-#[derive(Clone, Copy, Serialize, Deserialize, PartialEq, specta::Type)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, specta::Type)]
 pub enum PowerMethod {
     /// Through the Lighthouse console and the device's dongle.
     Lighthouse,
+    /// Through OpenVR's driver debug request, used by openhouse Doorman dongles.
+    Doorman,
     None,
 }
 

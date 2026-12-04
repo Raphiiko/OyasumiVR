@@ -3342,6 +3342,7 @@
         "commandFailed": "The Lighthouse console could not reach the device. If this keeps happening, ask for help on Discord, and include a debug report from the Troubleshooting settings.",
         "consoleNotReady": "Set up the SteamVR Lighthouse console in the General settings first.",
         "frameHelperFailed": "The Steam Frame helper could not disconnect the controller. If this keeps happening, ask for help on Discord, and include a debug report from the Troubleshooting settings.",
+        "openhouseDriverFailed": "The openhouse driver could not turn off the device. Make sure openhouse is up to date. If this keeps happening, ask for help on Discord, and include a debug report from the Troubleshooting settings.",
         "title": "Could not turn off {name}"
       }
     },

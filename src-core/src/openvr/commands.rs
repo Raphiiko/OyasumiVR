@@ -374,6 +374,13 @@ pub async fn openvr_get_binding_origins(
     }
 }
 
+/// Powers off a tracked device through openhouse's `"poweroff"` OpenVR driver debug request.
+#[tauri::command]
+#[specta::specta]
+pub async fn openvr_power_off_openhouse_device(device_index: u32) -> Result<(), String> {
+    super::openhouse::power_off_device(device_index).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::{assemble_binding_origins, collect_localized_names, ovr};

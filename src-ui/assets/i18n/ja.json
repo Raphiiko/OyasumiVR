@@ -3336,6 +3336,7 @@
         "commandFailed": "Lighthouseコンソールがデバイスに接続できませんでした。詳細はログを確認してください。",
         "consoleNotReady": "先に一般設定でSteamVRのLighthouseコンソールを設定してください。",
         "frameHelperFailed": "Steam Frameヘルパーがコントローラーを切断できませんでした。詳細はログを確認してください。",
+        "openhouseDriverFailed": "openhouseドライバーがデバイスをオフにできませんでした。openhouseが最新であることを確認してください。繰り返し発生する場合は、トラブルシューティング設定のデバッグレポートを添えてDiscordでサポートを依頼してください。",
         "title": "{name}をオフにできませんでした"
       }
     },

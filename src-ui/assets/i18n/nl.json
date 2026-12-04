@@ -3336,6 +3336,7 @@
         "commandFailed": "De Lighthouse console kon het apparaat niet bereiken. Bekijk de logs voor details.",
         "consoleNotReady": "Stel eerst de SteamVR Lighthouse console in bij de algemene instellingen.",
         "frameHelperFailed": "De helper op de Steam Frame kon de controller niet loskoppelen. Bekijk de logs voor details.",
+        "openhouseDriverFailed": "De openhouse-driver kon het apparaat niet uitschakelen. Zorg ervoor dat openhouse up-to-date is. Als dit blijft gebeuren, vraag dan om hulp op Discord en stuur een debugrapport uit de instellingen voor Probleemoplossing mee.",
         "title": "Kon {name} niet uitschakelen"
       }
     },

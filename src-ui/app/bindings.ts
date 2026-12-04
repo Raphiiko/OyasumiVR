@@ -27,6 +27,8 @@ export const commands = {
 	openvrSetAnalogColorTemp: (temperature: number | null) => typedError<[number, number, number], string>(__TAURI_INVOKE("openvr_set_analog_color_temp", { temperature })),
 	openvrSetAppFramelimit: (appId: number, limits: OVRFrameLimits | null) => typedError<null, string>(__TAURI_INVOKE("openvr_set_app_framelimit", { appId, limits })),
 	openvrGetAppFramelimit: (appId: number) => typedError<OVRFrameLimits | null, string>(__TAURI_INVOKE("openvr_get_app_framelimit", { appId })),
+	/**  Powers off a tracked device through openhouse's `"poweroff"` OpenVR driver debug request. */
+	openvrPowerOffOpenhouseDevice: (deviceIndex: number) => typedError<null, string>(__TAURI_INVOKE("openvr_power_off_openhouse_device", { deviceIndex })),
 	sleepingPoseGet: () => __TAURI_INVOKE<SleepingPose>("sleeping_pose_get"),
 	sleepingPoseForce: (pose: SleepingPose) => __TAURI_INVOKE<void>("sleeping_pose_force", { pose }),
 	/**  Starts or stops `SleepingPoseDebugEvent` with the geometry of every classification. */
@@ -767,7 +769,9 @@ export type PoseGeometry = {
  */
 export type PowerMethod = 
 /**  Through the Lighthouse console and the device's dongle. */
-"Lighthouse" | "None";
+"Lighthouse" | 
+/**  Through OpenVR's driver debug request, used by openhouse Doorman dongles. */
+"Doorman" | "None";
 
 export type ProbeOutcome = { status: "ok"; hostKeyPin: string } | { status: "rejected" } | { status: "unreachable" } | { status: "hostKeyChanged" } | { status: "failed"; message: string };
 

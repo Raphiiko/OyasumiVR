@@ -48,14 +48,17 @@ function caller<T>(prototype: T, context: object): T {
   return Object.assign(Object.create(prototype), context);
 }
 
-/** Routes through the given console and its devices; the Frame path is not exercised here. */
+/** Routes through the given console and its devices; Frame and openhouse paths are not exercised here. */
 function deviceControlFor(service: LighthouseConsoleService) {
   return new DeviceControlService(
     service,
     { turnOffDevices: async () => [] } as unknown as ConstructorParameters<
       typeof DeviceControlService
     >[1],
-    (service as unknown as { openvr: ConstructorParameters<typeof DeviceControlService>[2] }).openvr
+    { turnOffDevices: async () => [] } as unknown as ConstructorParameters<
+      typeof DeviceControlService
+    >[2],
+    (service as unknown as { openvr: ConstructorParameters<typeof DeviceControlService>[3] }).openvr
   );
 }
 
@@ -598,11 +601,18 @@ describe('power-off event producers', () => {
 
 describe('DeviceControlService.powerOffFailure', () => {
   const frameController: OVRDevice = { ...controller, powerMethod: 'SteamFrame' };
+  const doormanTracker: OVRDevice = {
+    ...tracker,
+    dongleId: 'OHDG-1234ABCD',
+    powerMethod: 'Doorman',
+  };
 
   it.each([
     ['console devices', [controller, tracker], 'SEE_MESSAGE_CENTRE'],
     ['a Steam Frame controller', [frameController], 'UNKNOWN'],
+    ['a Doorman device', [doormanTracker], 'UNKNOWN'],
     ['console and Steam Frame devices', [controller, frameController], 'UNKNOWN'],
+    ['console and Doorman devices', [controller, doormanTracker], 'UNKNOWN'],
   ] as const)('gives the console hint only for %s', (_, failed, expected) => {
     const deviceControl = caller(DeviceControlService.prototype, {
       lighthouseConsole: { powerOffFailure: 'SEE_MESSAGE_CENTRE' },

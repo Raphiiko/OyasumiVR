@@ -3336,6 +3336,7 @@
         "commandFailed": "Lighthouse 主控台無法連線至裝置。詳情請查看紀錄。",
         "consoleNotReady": "請先在一般設定中設定 SteamVR Lighthouse 主控台。",
         "frameHelperFailed": "Steam Frame 輔助程式無法中斷控制器的連線。詳情請查看紀錄。",
+        "openhouseDriverFailed": "openhouse 驅動程式無法關閉裝置。請確認 openhouse 已更新至最新版本。如果問題持續發生，請到 Discord 尋求協助，並附上故障排除設定中的診斷報告。",
         "title": "無法關閉 {name}"
       }
     },
