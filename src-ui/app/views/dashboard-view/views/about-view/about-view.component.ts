@@ -71,6 +71,7 @@ export class AboutViewComponent implements OnInit, AfterViewInit, OnDestroy {
     { name: 'ColorlessColor', url: 'https://github.com/ColorlessColor', type: 'programming' },
     { name: 'Map1en', url: 'https://github.com/Map1en', type: 'programming' },
     { name: 'Duin', url: 'https://github.com/Duinrahaic', type: 'programming' },
+    { name: 'YusufOzmen01', url: 'https://github.com/YusufOzmen01', type: 'programming' },
     { name: 'spaecd', type: 'soundFx' },
   ];
 

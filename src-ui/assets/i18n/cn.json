@@ -3336,6 +3336,7 @@
         "commandFailed": "Lighthouse 控制台无法连接设备。详情请查看日志。",
         "consoleNotReady": "请先在常规设置中设置 SteamVR Lighthouse 控制台。",
         "frameHelperFailed": "Steam Frame 辅助程序无法断开控制器。详情请查看日志。",
+        "openhouseDriverFailed": "openhouse 驱动程序无法关闭设备。请确保 openhouse 已更新至最新版本。如果问题反复出现，请在 Discord 上寻求帮助，并附上故障排除设置中的诊断报告。",
         "title": "无法关闭 {name}"
       }
     },

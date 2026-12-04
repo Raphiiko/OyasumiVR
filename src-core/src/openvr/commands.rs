@@ -374,36 +374,11 @@ pub async fn openvr_get_binding_origins(
     }
 }
 
+/// Powers off a tracked device through openhouse's `"poweroff"` OpenVR driver debug request.
 #[tauri::command]
 #[specta::specta]
-pub async fn openvr_driver_debug_request(
-    device_index: u32,
-    request: String,
-) -> Result<String, String> {
-    let context_guard = OVR_CONTEXT.lock().await;
-    if context_guard.is_none() {
-        return Err("OpenVR is not initialized".into());
-    }
-    let debug: ovr::raw::VR_IVRDebug_FnTable =
-        unsafe { super::dashboard::interface_table(ovr::raw::IVRDebug_Version)? };
-    let driver_debug_request = debug
-        .DriverDebugRequest
-        .ok_or("Missing DriverDebugRequest")?;
-    let request = std::ffi::CString::new(request).map_err(|e| e.to_string())?;
-    let mut response = vec![0u8; 512];
-    unsafe {
-        driver_debug_request(
-            device_index,
-            request.as_ptr().cast_mut(),
-            response.as_mut_ptr().cast(),
-            response.len() as u32,
-        )
-    };
-    let length = response
-        .iter()
-        .position(|byte| *byte == 0)
-        .unwrap_or(response.len());
-    Ok(String::from_utf8_lossy(&response[..length]).into_owned())
+pub async fn openvr_power_off_openhouse_device(device_index: u32) -> Result<(), String> {
+    super::openhouse::power_off_device(device_index).await
 }
 
 #[cfg(test)]

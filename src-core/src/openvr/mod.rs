@@ -10,6 +10,7 @@ pub mod devices;
 mod framelimiter;
 mod gesture_detector;
 mod models;
+mod openhouse;
 mod sleep_detector;
 pub mod sleeping_pose;
 mod supersampling;

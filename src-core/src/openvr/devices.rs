@@ -220,11 +220,7 @@ async fn update_device(device_index: ovr::TrackedDeviceIndex, emit: bool) {
         )
         .ok();
     let is_connected = device_connected(&system, device_index);
-    let power_method = if dongle_id.as_deref().is_some_and(|id| !id.is_empty()) {
-        PowerMethod::Lighthouse
-    } else {
-        PowerMethod::None
-    };
+    let power_method = power_method_for_dongle(dongle_id.as_deref());
     // nothing can turn off a device without a power method, whatever OpenVR reports
     let can_power_off = can_power_off.map(|can| can && power_method != PowerMethod::None);
     let mut hmd_on_head = None;
@@ -317,6 +313,14 @@ async fn update_device(device_index: ovr::TrackedDeviceIndex, emit: bool) {
     if emit && changed {
         let event = OvrDeviceUpdateEvent { device };
         send_event(event).await;
+    }
+}
+
+fn power_method_for_dongle(dongle_id: Option<&str>) -> PowerMethod {
+    match dongle_id {
+        Some(id) if super::openhouse::is_doorman_dongle(id) => PowerMethod::Doorman,
+        Some(id) if !id.is_empty() => PowerMethod::Lighthouse,
+        _ => PowerMethod::None,
     }
 }
 
@@ -476,6 +480,20 @@ mod tests {
             "displayMaxAnalogGain": 1.0
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn power_method_routes_doorman_and_lighthouse_dongles() {
+        assert_eq!(
+            power_method_for_dongle(Some("OHDG-1234ABCD")),
+            PowerMethod::Doorman
+        );
+        assert_eq!(
+            power_method_for_dongle(Some("ABCD1234")),
+            PowerMethod::Lighthouse
+        );
+        assert_eq!(power_method_for_dongle(Some("")), PowerMethod::None);
+        assert_eq!(power_method_for_dongle(None), PowerMethod::None);
     }
 
     #[test]

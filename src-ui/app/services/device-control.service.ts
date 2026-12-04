@@ -4,6 +4,7 @@ import { listen } from '@tauri-apps/api/event';
 import { OVRDevice } from '../models/ovr-device';
 import { EventLogFailure } from '../models/event-log-entry';
 import { LighthouseConsoleService } from './lighthouse-console.service';
+import { OpenhouseService } from './openhouse.service';
 import { OpenVRService } from './openvr.service';
 import { SteamFrameService } from './steam-frame/steam-frame.service';
 
@@ -14,6 +15,7 @@ import { SteamFrameService } from './steam-frame/steam-frame.service';
 export class DeviceControlService {
   constructor(
     private lighthouseConsole: LighthouseConsoleService,
+    private openhouse: OpenhouseService,
     private steamFrame: SteamFrameService,
     private openvr: OpenVRService
   ) {
@@ -41,11 +43,12 @@ export class DeviceControlService {
 
   /** Resolves the devices a turn-off request was sent to. */
   async turnOffDevices(ovrDevices: OVRDevice[]): Promise<OVRDevice[]> {
-    const [frameDispatched, consoleDispatched] = await Promise.all([
+    const [frameDispatched, openhouseDispatched, consoleDispatched] = await Promise.all([
       this.steamFrame.turnOffDevices(ovrDevices),
+      this.openhouse.turnOffDevices(ovrDevices),
       this.lighthouseConsole.turnOffDevices(ovrDevices),
     ]);
-    return [...frameDispatched, ...consoleDispatched];
+    return [...frameDispatched, ...openhouseDispatched, ...consoleDispatched];
   }
 
   /** Why these devices did not turn off: only the console path has a Message Centre warning. */
@@ -60,6 +63,8 @@ export class DeviceControlService {
     switch (ovrDevice.powerMethod) {
       case 'Lighthouse':
         return this.lighthouseConsole.turnOffDeviceForUser(ovrDevice, deviceName);
+      case 'Doorman':
+        return this.openhouse.turnOffDeviceForUser(ovrDevice, deviceName);
       case 'SteamFrame':
         return this.steamFrame.turnOffDeviceForUser(ovrDevice, deviceName);
       case 'None':

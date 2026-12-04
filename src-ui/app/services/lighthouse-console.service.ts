@@ -169,17 +169,6 @@ export class LighthouseConsoleService {
     if (!dongleId) return false;
     this.openvr.setTurningOff(device.index, true);
     info(`[Lighthouse] Turning off device ${device.class}:${device.serialNumber}`);
-    // lighthouse_console does not work for Doorman dongles. The power off command goes through the debug request route instead
-    if (dongleId.startsWith('OHDG-')) {
-      const response = await commands.openvrDriverDebugRequest(device.index, 'poweroff');
-      if (response.status === 'ok' && response.data === 'ok') return true;
-      error(
-        `[Lighthouse] Could not turn off device ${device.class}:${device.serialNumber}: ${
-          response.status === 'ok' ? response.data : response.error
-        }`
-      );
-      return false;
-    }
     const result = await commands.runCommand(lighthouseConsolePath, [
       '/serial',
       dongleId,

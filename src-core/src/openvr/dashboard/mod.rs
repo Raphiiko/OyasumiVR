@@ -965,7 +965,7 @@ pub(crate) unsafe fn interface_table<T: Copy>(version: &[u8]) -> Result<T, Strin
     let mut error = 0;
     let table = get(name.as_ptr().cast(), &mut error);
     if error != 0 || table.is_null() {
-        return Err(format!("OpenVR overlay interface error {error}"));
+        return Err(format!("OpenVR interface error {error}"));
     }
     Ok(table.cast::<T>().read())
 }
