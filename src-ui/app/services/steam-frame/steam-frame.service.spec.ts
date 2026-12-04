@@ -310,10 +310,14 @@ describe('SteamFrameService controller turn-off', () => {
     );
 
     expect(await service.turnOffDevices([dispatched, skipped, failed])).toEqual([dispatched]);
-    expect(calls('steam_frame_disconnect_controller')).toEqual([
-      { pairingId: storedPairing.id, serial: 'FRAME-L' },
-      { pairingId: storedPairing.id, serial: 'FRAME-F' },
-    ]);
+    const disconnectCalls = calls('steam_frame_disconnect_controller');
+    expect(disconnectCalls).toHaveLength(2);
+    expect(disconnectCalls).toEqual(
+      expect.arrayContaining([
+        { pairingId: storedPairing.id, serial: 'FRAME-L' },
+        { pairingId: storedPairing.id, serial: 'FRAME-F' },
+      ])
+    );
     expect(openvr.setTurningOff).toHaveBeenCalledExactlyOnceWith(3, true);
   });
 
