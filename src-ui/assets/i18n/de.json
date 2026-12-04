@@ -1638,6 +1638,38 @@
       }
     },
     "troubleshooting": {
+      "debugReport": {
+        "confirm": {
+          "contents": "Damit werden deine OyasumiVR-Logs, Einstellungen und Systemdetails an den Entwickler gesendet, um die Ursache eines Problems zu finden. Deine Passwörter und Anmeldedaten werden NICHT mitgesendet.",
+          "steamvrLogs": "SteamVR-Logs mitsenden",
+          "title": "Debug-Bericht hochladen?",
+          "vrchatLogs": "VRChat-Logs mitsenden",
+          "vrchatLogsDetail": "Die Logs von VRChat enthalten Fehler und Ereignisse aus dem Spiel, die helfen können, Probleme mit VRChat-bezogenen Funktionen aufzuspüren. Sie enthalten aber auch persönliche Daten, etwa die Leute, die du getroffen hast, und die Welten, die du besucht hast. Lass das aus, außer der Entwickler bittet darum.",
+          "vrchatLogsMoreInfo": "Mehr Informationen",
+          "when": "Debug-Berichte werden nach 5 Tagen gelöscht."
+        },
+        "done": {
+          "copied": "Kopiert",
+          "copy": "Code kopieren",
+          "message": "Der Entwickler wurde noch nicht benachrichtigt. Bitte auf Discord um Hilfe, beschreibe dein Problem und gib diesen Code an:",
+          "title": "Debug-Bericht hochgeladen"
+        },
+        "failed": {
+          "buildMessage": "OyasumiVR konnte den Debug-Bericht nicht erstellen. Versuch es noch einmal.",
+          "message": "Versuch es noch einmal, oder speichere den Debug-Bericht als Datei und schick ihn selbst an den Entwickler.",
+          "save": "Als Datei speichern",
+          "title": "Das Hochladen ist fehlgeschlagen"
+        },
+        "saveFailed": "Der Debug-Bericht konnte nicht gespeichert werden",
+        "saved": "Debug-Bericht gespeichert",
+        "saving": "Debug-Bericht wird gespeichert…",
+        "tooLarge": {
+          "message": "Speichere den Debug-Bericht als Datei und schick ihn selbst an den Entwickler.",
+          "title": "Der Debug-Bericht ist zu groß zum Hochladen"
+        },
+        "upload": "Hochladen",
+        "uploading": "Debug-Bericht wird hochgeladen…"
+      },
       "tools": {
         "devTools": {
           "action": "Öffne Devtools",

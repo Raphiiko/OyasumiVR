@@ -112,9 +112,10 @@ export const commands = {
 	openDevTools: () => __TAURI_INVOKE<void>("open_dev_tools"),
 	/**
 	 *  Builds a debug report and keeps it for `debug_report_upload` and `debug_report_save`.
+	 *  SteamVR and VRChat logs of the past 5 days go in, newest first, as far as the upload limit allows.
 	 *  Returns the zip size in bytes.
 	 */
-	debugReportCreate: (uiState: Value) => typedError<number, string>(__TAURI_INVOKE("debug_report_create", { uiState })),
+	debugReportCreate: (uiState: Value, includeSteamvrLogs: boolean, includeVrchatLogs: boolean) => typedError<number, string>(__TAURI_INVOKE("debug_report_create", { uiState, includeSteamvrLogs, includeVrchatLogs })),
 	/**
 	 *  Uploads the pending debug report and returns its report code.
 	 *  Fails with `REPORT_TOO_LARGE` without a request when the zip exceeds the endpoint limit.

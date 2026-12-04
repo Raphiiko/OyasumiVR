@@ -16,7 +16,7 @@ import { ExternalLinkService } from '../../../../../services/external-link.servi
 import { FileDialogService } from '../../../../../services/file-dialog.service';
 import { ModalOptions } from '../../../../../services/modal.service';
 import { ToastService } from '../../../../../services/toast.service';
-import { fadeUp } from '../../../../../utils/animations';
+import { fadeUp, vshrink } from '../../../../../utils/animations';
 
 type Step = 'confirm' | 'uploading' | 'done' | 'failed' | 'tooLarge' | 'saving';
 
@@ -24,7 +24,7 @@ type Step = 'confirm' | 'uploading' | 'done' | 'failed' | 'tooLarge' | 'saving';
   selector: 'app-debug-report-modal',
   templateUrl: './debug-report-modal.component.html',
   styleUrls: ['./debug-report-modal.component.scss'],
-  animations: [fadeUp()],
+  animations: [fadeUp(), vshrink()],
   standalone: false,
 })
 export class DebugReportModalComponent
@@ -35,6 +35,10 @@ export class DebugReportModalComponent
   step: Step = 'confirm';
   reportCode = '';
   codeCopied = false;
+  includeSteamVrLogs = true;
+  includeVrchatLogs = false;
+  /** Opened by the More info link, and by turning VRChat logs on so nobody opts in without reading it. */
+  vrchatNoteOpen = false;
   /** The step to return to when saving fails. */
   private saveFallbackStep: Step = 'failed';
   /** Set once a zip exists, so a retry uploads the same zip and Save to file has one to write. */
@@ -68,7 +72,9 @@ export class DebugReportModalComponent
     try {
       if (!this.reportCreated) {
         const created = await commands.debugReportCreate(
-          (await this.debugReports.collectUiState()) as Value
+          (await this.debugReports.collectUiState()) as Value,
+          this.includeSteamVrLogs,
+          this.includeVrchatLogs
         );
         if (created.status === 'error') return this.uploadFailed(created.error);
         this.reportCreated = true;
@@ -82,6 +88,11 @@ export class DebugReportModalComponent
     } catch (e) {
       this.uploadFailed(e);
     }
+  }
+
+  toggleVrchatLogs() {
+    this.includeVrchatLogs = !this.includeVrchatLogs;
+    if (this.includeVrchatLogs) this.vrchatNoteOpen = true;
   }
 
   private uploadFailed(e: unknown) {

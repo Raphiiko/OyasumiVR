@@ -1902,6 +1902,38 @@
       }
     },
     "troubleshooting": {
+      "debugReport": {
+        "confirm": {
+          "contents": "Esto envía tus registros de OyasumiVR, tu configuración y los detalles de tu sistema al desarrollador, para ayudar a encontrar la causa de un problema. Tus contraseñas y datos de inicio de sesión NO se incluirán.",
+          "steamvrLogs": "Incluir registros de SteamVR",
+          "title": "¿Subir un informe de depuración?",
+          "vrchatLogs": "Incluir registros de VRChat",
+          "vrchatLogsDetail": "Los registros de VRChat contienen errores y eventos del juego que pueden ayudar a encontrar problemas con las funciones relacionadas con VRChat. También incluyen datos personales, como las personas que conociste y los mundos que visitaste. Déjalo desactivado a menos que el desarrollador te los pida.",
+          "vrchatLogsMoreInfo": "Más información",
+          "when": "Los informes de depuración se eliminan después de 5 días."
+        },
+        "done": {
+          "copied": "Copiado",
+          "copy": "Copiar código",
+          "message": "El desarrollador aún no ha recibido ningún aviso. Pide ayuda en Discord, describe tu problema e incluye este código:",
+          "title": "Informe de depuración subido"
+        },
+        "failed": {
+          "buildMessage": "OyasumiVR no pudo crear el informe de depuración. Inténtalo de nuevo.",
+          "message": "Inténtalo de nuevo, o guarda el informe de depuración como archivo para enviárselo tú mismo al desarrollador.",
+          "save": "Guardar como archivo",
+          "title": "La subida ha fallado"
+        },
+        "saveFailed": "No se pudo guardar el informe de depuración",
+        "saved": "Informe de depuración guardado",
+        "saving": "Guardando el informe de depuración…",
+        "tooLarge": {
+          "message": "Guarda el informe de depuración como archivo para enviárselo tú mismo al desarrollador.",
+          "title": "El informe de depuración es demasiado grande para subirlo"
+        },
+        "upload": "Subir",
+        "uploading": "Subiendo el informe de depuración…"
+      },
       "tools": {
         "devTools": {
           "action": "Abrir DevTools",

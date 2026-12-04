@@ -946,6 +946,38 @@
       }
     },
     "troubleshooting": {
+      "debugReport": {
+        "confirm": {
+          "contents": "Ini mengirim log, pengaturan, dan detail sistem OyasumiVR kamu ke pengembang, untuk membantu menemukan penyebab masalah. Kata sandi dan detail login kamu TIDAK akan disertakan.",
+          "steamvrLogs": "Sertakan log SteamVR",
+          "title": "Unggah laporan debug?",
+          "vrchatLogs": "Sertakan log VRChat",
+          "vrchatLogsDetail": "Log VRChat berisi error dan kejadian dari game yang dapat membantu melacak masalah pada fitur yang berkaitan dengan VRChat. Log ini juga berisi data pribadi, seperti orang yang kamu temui dan world yang kamu kunjungi. Biarkan ini mati kecuali pengembang memintanya.",
+          "vrchatLogsMoreInfo": "Info lanjut",
+          "when": "Laporan debug dihapus setelah 5 hari."
+        },
+        "done": {
+          "copied": "Disalin",
+          "copy": "Salin kode",
+          "message": "Pengembang belum diberi tahu. Minta bantuan di Discord, jelaskan masalahmu, dan sertakan kode ini:",
+          "title": "Laporan debug diunggah"
+        },
+        "failed": {
+          "buildMessage": "OyasumiVR tidak dapat membuat laporan debug. Coba lagi.",
+          "message": "Coba lagi, atau simpan laporan debug sebagai file lalu kirim sendiri ke pengembang.",
+          "save": "Simpan ke file",
+          "title": "Pengunggahan gagal"
+        },
+        "saveFailed": "Tidak dapat menyimpan laporan debug",
+        "saved": "Laporan debug disimpan",
+        "saving": "Menyimpan laporan debug…",
+        "tooLarge": {
+          "message": "Simpan laporan debug sebagai file lalu kirim sendiri ke pengembang.",
+          "title": "Laporan debug terlalu besar untuk diunggah"
+        },
+        "upload": "Unggah",
+        "uploading": "Mengunggah laporan debug…"
+      },
       "tools": {
         "logs": {
           "action": "Buka folder log",

@@ -2366,13 +2366,17 @@
       "debugReport": {
         "confirm": {
           "contents": "Hiermee stuur je je logs, instellingen en systeemgegevens van OyasumiVR naar de ontwikkelaar, om de oorzaak van een probleem te helpen vinden. Je wachtwoorden en inloggegevens worden NIET meegestuurd.",
+          "steamvrLogs": "SteamVR-logs meesturen",
           "title": "Een debugrapport uploaden?",
-          "when": "Upload alleen een debugrapport als de ontwikkelaar daarom vraagt. Debugrapporten worden na 5 dagen verwijderd."
+          "vrchatLogs": "VRChat-logs meesturen",
+          "vrchatLogsDetail": "De logs van VRChat bevatten fouten en gebeurtenissen uit de game, die kunnen helpen bij het opsporen van problemen met functies die met VRChat te maken hebben. Ze bevatten ook persoonlijke gegevens, zoals de mensen die je hebt ontmoet en de werelden die je hebt bezocht. Laat dit uit, tenzij de ontwikkelaar erom vraagt.",
+          "vrchatLogsMoreInfo": "Meer info",
+          "when": "Debugrapporten worden na 5 dagen verwijderd."
         },
         "done": {
           "copied": "Gekopieerd",
           "copy": "Code kopiëren",
-          "message": "Stuur deze code naar de ontwikkelaar:",
+          "message": "De ontwikkelaar heeft nog geen melding gekregen. Vraag om hulp op Discord, beschrijf je probleem en voeg deze code toe:",
           "title": "Debugrapport geüpload"
         },
         "failed": {

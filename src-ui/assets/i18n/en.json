@@ -2371,7 +2371,11 @@
       "debugReport": {
         "confirm": {
           "contents": "This sends your OyasumiVR logs, settings and system details to the developer, to help find the cause of a problem. Your passwords and login details will NOT be included.",
+          "steamvrLogs": "Include SteamVR logs",
           "title": "Upload a debug report?",
+          "vrchatLogs": "Include VRChat logs",
+          "vrchatLogsDetail": "VRChat's logs contain errors and events from the game that can help track down problems with VRChat-related features. They also include personal details, like the people you met and the worlds you visited. Leave this off unless the developer asks for them.",
+          "vrchatLogsMoreInfo": "More info",
           "when": "Debug reports are deleted after 5 days."
         },
         "done": {
