@@ -1613,7 +1613,7 @@
         "title": "Cannot connect to base stations"
       },
       "lighthouseConsoleError": {
-        "message": "The lighthouse console could not be found or is not working properly. Without access to the lighthouse console, OyasumiVR will likely not be able to turn off your controllers and trackers. Please check your configuration.",
+        "message": "The lighthouse console could not be found or is not working properly. Without it, OyasumiVR cannot turn off controllers and trackers that rely on it. Please check your configuration.",
         "title": "Lighthouse Console Unavailable"
       },
       "manyLighthousesDetected": {
