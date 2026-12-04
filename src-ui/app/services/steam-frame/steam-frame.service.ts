@@ -118,33 +118,65 @@ export class SteamFrameService {
    * connected. It stays paired. Resolves false when no headset lists it or one failed.
    */
   async disconnectController(serial: string): Promise<boolean> {
-    const pairingIds = new Set(this._pairings().map((p) => p.id));
-    const holders = Object.values(this._connections()).filter(
-      (state) =>
-        state.status === 'connected' &&
-        pairingIds.has(state.pairingId) &&
-        state.controllers?.some((c) => c.serial === serial && c.connected)
-    );
+    const holders = this.connectedHolders(serial);
     const results = await Promise.all(
       holders.map((state) => this.disconnectControllerOn(state.pairingId, serial))
     );
     return holders.length > 0 && results.every(Boolean);
   }
 
+  private connectedHolders(serial: string): SteamFrameConnectionState[] {
+    const pairingIds = new Set(this._pairings().map((p) => p.id));
+    return Object.values(this._connections()).filter(
+      (state) =>
+        state.status === 'connected' &&
+        pairingIds.has(state.pairingId) &&
+        state.controllers?.some((c) => c.serial === serial && c.connected)
+    );
+  }
+
   private async disconnectControllerOn(pairingId: string, serial: string): Promise<boolean> {
-    const result = await commands.steamFrameDisconnectController(pairingId, serial);
-    if (result.status === 'error') {
-      error(
-        `[SteamFrame] Could not disconnect the headset controller: ${JSON.stringify(result.error)}`
-      );
+    try {
+      const result = await commands.steamFrameDisconnectController(pairingId, serial);
+      if (result.status === 'error') {
+        error(
+          `[SteamFrame] Could not disconnect the headset controller: ${JSON.stringify(result.error)}`
+        );
+        return false;
+      }
+      info(`[SteamFrame] Disconnected the headset controller ${serial}`);
+      return true;
+    } catch (e) {
+      error(`[SteamFrame] Could not disconnect the headset controller: ${e}`);
       return false;
     }
-    info(`[SteamFrame] Disconnected the headset controller ${serial}`);
-    return true;
   }
 
   /** Turns off the Frame controllers among these devices, and ignores the rest. */
   async turnOffDevices(ovrDevices: OVRDevice[]): Promise<OVRDevice[]> {
+    const results = await this.dispatchControllerTurnOffs(ovrDevices);
+    return results.filter((entry) => entry.outcome === 'dispatched').map((entry) => entry.device);
+  }
+
+  /** Turns off one controller for a user action, and shows a toast when it could not be turned off. */
+  async turnOffDeviceForUser(ovrDevice: OVRDevice, deviceName: string): Promise<OVRDevice[]> {
+    // a press while the first disconnect is on its way is no failure
+    if (this.controllerTurnOffs.has(ovrDevice.serialNumber ?? '')) return [];
+    const results = await this.dispatchControllerTurnOffs([ovrDevice]);
+    if (results.some((entry) => entry.outcome === 'failed')) {
+      this.toasts.show({
+        type: 'error',
+        title: { string: 'toasts.devicePower.turnOffFailed.title', values: { name: deviceName } },
+        message: 'toasts.devicePower.turnOffFailed.frameHelperFailed',
+        duration: 6000,
+      });
+    }
+    return results.filter((entry) => entry.outcome === 'dispatched').map((entry) => entry.device);
+  }
+
+  private async dispatchControllerTurnOffs(
+    ovrDevices: OVRDevice[]
+  ): Promise<Array<{ device: OVRDevice; outcome: 'dispatched' | 'skipped' | 'failed' }>> {
     // look up the current devices, since a caller can hold a copy from before the helper reported
     const serials = new Set(ovrDevices.map((device) => device.serialNumber));
     const controllers = (await firstValueFrom(this.openvr.devices)).filter(
@@ -153,47 +185,46 @@ export class SteamFrameService {
         device.serialNumber &&
         serials.has(device.serialNumber)
     );
-    const results = await Promise.all(controllers.map((device) => this.turnOffController(device)));
-    return controllers.filter((_, index) => results[index]);
+    return Promise.all(
+      controllers.map(async (device) => ({
+        device,
+        outcome: await this.turnOffController(device),
+      }))
+    );
   }
 
-  /** Turns off one controller for a user action, and shows a toast when it could not be turned off. */
-  async turnOffDeviceForUser(ovrDevice: OVRDevice, deviceName: string): Promise<OVRDevice[]> {
-    // a press while the first disconnect is on its way is no failure
-    if (this.controllerTurnOffs.has(ovrDevice.serialNumber ?? '')) return [];
-    const dispatched = await this.turnOffDevices([ovrDevice]);
-    if (!dispatched.length) {
-      this.toasts.show({
-        type: 'error',
-        title: { string: 'toasts.devicePower.turnOffFailed.title', values: { name: deviceName } },
-        message: 'toasts.devicePower.turnOffFailed.frameHelperFailed',
-        duration: 6000,
-      });
-    }
-    return dispatched;
-  }
-
-  /** Resolves true when the helper sent the disconnect. The device then stays busy until off. */
-  private async turnOffController(device: OVRDevice): Promise<boolean> {
+  /** Dispatches the helper disconnect when the controller can be turned off, then marks it busy until off. */
+  private async turnOffController(device: OVRDevice): Promise<'dispatched' | 'skipped' | 'failed'> {
     const serial = device.serialNumber;
     if (
       device.powerMethod !== 'SteamFrame' ||
       !serial ||
+      !device.isConnected ||
       !device.canPowerOff ||
       device.isTurningOff ||
       this.controllerTurnOffs.has(serial)
     )
-      return false;
+      return 'skipped';
+    const holders = this.connectedHolders(serial);
+    if (!holders.length) return 'skipped';
     this.controllerTurnOffs.add(serial);
     info(`[SteamFrame] Turning off device ${device.class}:${serial}`);
     try {
-      if (!(await this.disconnectController(serial))) return false;
+      const results = await Promise.all(
+        holders.map((state) => this.disconnectControllerOn(state.pairingId, serial))
+      );
+      if (!results.every(Boolean)) return 'failed';
+      const current = (await firstValueFrom(this.openvr.devices)).find(
+        (candidate) => candidate.index === device.index
+      );
+      if (current?.serialNumber === serial && current.isConnected) {
+        // busy only once sent: busy clearing on a connected device reads as it powering on
+        this.openvr.setTurningOff(device.index, true);
+      }
+      return 'dispatched';
     } finally {
       this.controllerTurnOffs.delete(serial);
     }
-    // busy only once sent: busy clearing on a connected device reads as it powering on
-    this.openvr.setTurningOff(device.index, true);
-    return true;
   }
 
   /**
