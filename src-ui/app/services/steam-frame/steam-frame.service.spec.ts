@@ -247,7 +247,13 @@ describe('SteamFrameService controller turn-off', () => {
     isTurningOff: false,
   };
 
-  async function setup(devices: OVRDevice[] = [frameController], disconnect: Handler = () => null) {
+  async function setup(
+    devices: OVRDevice[] = [frameController],
+    disconnect: Handler = () => null,
+    helperControllers: NonNullable<SteamFrameConnectionState['controllers']> = [
+      { serial: 'FRAME-L', connected: true },
+    ]
+  ) {
     handlers['steam_frame_get_connection_states'] = () => [
       {
         pairingId: storedPairing.id,
@@ -255,7 +261,7 @@ describe('SteamFrameService controller turn-off', () => {
         address: storedPairing.address,
         certPin: storedPairing.certPin,
         helperVersion: storedPairing.helperVersion,
-        controllers: [{ serial: 'FRAME-L', connected: true }],
+        controllers: helperControllers,
       },
     ];
     handlers['steam_frame_disconnect_controller'] = disconnect;
@@ -281,13 +287,62 @@ describe('SteamFrameService controller turn-off', () => {
     expect(openvr.setTurningOff).toHaveBeenCalledExactlyOnceWith(3, true);
   });
 
+  it('returns only dispatched controllers from turnOffDevices when a batch mixes outcomes', async () => {
+    const dispatched: OVRDevice = { ...frameController, index: 3, serialNumber: 'FRAME-L' };
+    const skipped: OVRDevice = {
+      ...frameController,
+      index: 4,
+      serialNumber: 'FRAME-R',
+      isConnected: false,
+    };
+    const failed: OVRDevice = { ...frameController, index: 5, serialNumber: 'FRAME-F' };
+    const { service, openvr } = await setup(
+      [dispatched, skipped, failed],
+      ({ serial }: { serial: string }) => {
+        if (serial === 'FRAME-F') throw 'writeFailed';
+        return null;
+      },
+      [
+        { serial: 'FRAME-L', connected: true },
+        { serial: 'FRAME-R', connected: false },
+        { serial: 'FRAME-F', connected: true },
+      ]
+    );
+
+    expect(await service.turnOffDevices([dispatched, skipped, failed])).toEqual([dispatched]);
+    expect(calls('steam_frame_disconnect_controller')).toEqual([
+      { pairingId: storedPairing.id, serial: 'FRAME-L' },
+      { pairingId: storedPairing.id, serial: 'FRAME-F' },
+    ]);
+    expect(openvr.setTurningOff).toHaveBeenCalledExactlyOnceWith(3, true);
+  });
+
   it.each([
-    ['a disconnected controller', [{ ...frameController, isConnected: false }]],
-    ['a non-powerable controller', [{ ...frameController, canPowerOff: false }]],
-    ['a controller that is already turning off', [{ ...frameController, isTurningOff: true }]],
-    ['a missing controller', []],
-  ] as const)('skips %s without showing a failure toast', async (_, devices) => {
-    const { service, openvr, toasts } = await setup([...devices]);
+    [
+      'a disconnected controller',
+      [{ ...frameController, isConnected: false }],
+      [{ serial: 'FRAME-L', connected: true }],
+    ],
+    [
+      'a non-powerable controller',
+      [{ ...frameController, canPowerOff: false }],
+      [{ serial: 'FRAME-L', connected: true }],
+    ],
+    [
+      'a controller that is already turning off',
+      [{ ...frameController, isTurningOff: true }],
+      [{ serial: 'FRAME-L', connected: true }],
+    ],
+    ['a missing controller', [], [{ serial: 'FRAME-L', connected: true }]],
+    [
+      'a controller the helper already reported disconnected',
+      [frameController],
+      [{ serial: 'FRAME-L', connected: false }],
+    ],
+  ] as const)('skips %s without showing a failure toast', async (_, devices, helperControllers) => {
+    const { service, openvr, toasts } = await setup([...devices], () => null, [
+      ...helperControllers,
+    ]);
     const showToast = vi.spyOn(toasts, 'show');
 
     expect(await service.turnOffDeviceForUser(frameController, 'Left')).toEqual([]);
@@ -366,7 +421,10 @@ describe('SteamFrameService controller turn-off', () => {
     }
   );
 
-  it('skips marking the index busy when a different device replaces it mid-request', async () => {
+  it.each([
+    ['a different device replaces it', { ...frameController, serialNumber: 'OTHER-DEVICE' }],
+    ['it disconnects', { ...frameController, isConnected: false }],
+  ] as const)('skips marking the index busy when %s mid-request', async (_, updatedDevice) => {
     const called = Promise.withResolvers<void>();
     const pending = Promise.withResolvers<null>();
     const { service, openvr, devices$ } = await setup([frameController], () => {
@@ -376,7 +434,7 @@ describe('SteamFrameService controller turn-off', () => {
 
     const request = service.turnOffDevices([frameController]);
     await called.promise;
-    devices$.next([{ ...frameController, serialNumber: 'OTHER-DEVICE' }]);
+    devices$.next([updatedDevice]);
     pending.resolve(null);
 
     expect(await request).toEqual([frameController]);

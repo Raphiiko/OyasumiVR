@@ -118,17 +118,21 @@ export class SteamFrameService {
    * connected. It stays paired. Resolves false when no headset lists it or one failed.
    */
   async disconnectController(serial: string): Promise<boolean> {
+    const holders = this.connectedHolders(serial);
+    const results = await Promise.all(
+      holders.map((state) => this.disconnectControllerOn(state.pairingId, serial))
+    );
+    return holders.length > 0 && results.every(Boolean);
+  }
+
+  private connectedHolders(serial: string): SteamFrameConnectionState[] {
     const pairingIds = new Set(this._pairings().map((p) => p.id));
-    const holders = Object.values(this._connections()).filter(
+    return Object.values(this._connections()).filter(
       (state) =>
         state.status === 'connected' &&
         pairingIds.has(state.pairingId) &&
         state.controllers?.some((c) => c.serial === serial && c.connected)
     );
-    const results = await Promise.all(
-      holders.map((state) => this.disconnectControllerOn(state.pairingId, serial))
-    );
-    return holders.length > 0 && results.every(Boolean);
   }
 
   private async disconnectControllerOn(pairingId: string, serial: string): Promise<boolean> {
@@ -201,10 +205,15 @@ export class SteamFrameService {
       this.controllerTurnOffs.has(serial)
     )
       return 'skipped';
+    const holders = this.connectedHolders(serial);
+    if (!holders.length) return 'skipped';
     this.controllerTurnOffs.add(serial);
     info(`[SteamFrame] Turning off device ${device.class}:${serial}`);
     try {
-      if (!(await this.disconnectController(serial))) return 'failed';
+      const results = await Promise.all(
+        holders.map((state) => this.disconnectControllerOn(state.pairingId, serial))
+      );
+      if (!results.every(Boolean)) return 'failed';
       const current = (await firstValueFrom(this.openvr.devices)).find(
         (candidate) => candidate.index === device.index
       );
