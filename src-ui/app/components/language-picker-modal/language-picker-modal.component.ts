@@ -18,7 +18,7 @@ interface LanguageOption {
   code: string;
   label: string;
   flag: string;
-  /** The language's name in the active UI language, unset when it matches the native label. */
+  /** Name in the active UI language; unset on that language's own row or when it equals the label. */
   localName?: string;
 }
 
@@ -50,7 +50,8 @@ export class LanguagePickerModalComponent
   });
 
   ngOnInit() {
-    const names = new Intl.DisplayNames([toLocale(this.transloco.getActiveLang())], {
+    const activeLang = this.transloco.getActiveLang();
+    const names = new Intl.DisplayNames([toLocale(activeLang)], {
       type: 'language',
     });
     this.options.set(
@@ -60,7 +61,9 @@ export class LanguagePickerModalComponent
           code: language.code,
           label: language.label,
           flag: language.flag ?? language.code,
-          localName: localName === language.label ? undefined : localName,
+          // Intl names a language in its own locale differently from our label, such as "français"
+          localName:
+            language.code === activeLang || localName === language.label ? undefined : localName,
         };
       })
     );
@@ -77,7 +80,9 @@ export class LanguagePickerModalComponent
     await this.close();
   }
 
-  selectFirstMatch() {
+  /** Ignores the Enter that commits an IME composition, and Enter before anything is typed. */
+  selectFirstMatch(event: Event) {
+    if ((event as KeyboardEvent).isComposing || !this.query().trim()) return;
     const option = this.filteredOptions()[0];
     if (option) void this.select(option);
   }

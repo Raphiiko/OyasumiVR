@@ -8,7 +8,7 @@
         [placeholder]="'comp.language-picker-modal.search' | transloco"
         [value]="query()"
         (input)="query.set(searchInput.value)"
-        (keydown.enter)="selectFirstMatch()"
+        (keydown.enter)="selectFirstMatch($event)"
       />
     </div>
     <div class="language-list">
