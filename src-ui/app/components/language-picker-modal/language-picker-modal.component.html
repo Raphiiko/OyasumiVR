@@ -20,7 +20,7 @@
         >
           <span class="fi fi-{{ option.flag }}"></span>
           <span class="label">{{ option.label }}</span>
-          @if (option.localName) {
+          @if (option.showLocalName) {
             <span class="local-name">{{ option.localName }}</span>
           }
           @if (option.code === currentCode) {

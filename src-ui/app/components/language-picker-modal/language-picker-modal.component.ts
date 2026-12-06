@@ -18,8 +18,10 @@ interface LanguageOption {
   code: string;
   label: string;
   flag: string;
-  /** Name in the active UI language; unset on that language's own row or when it equals the label. */
+  /** Name in the active UI language, matched by search even where it is not shown. */
   localName?: string;
+  /** False on the active language's own row and where the local name equals the label. */
+  showLocalName: boolean;
 }
 
 @Component({
@@ -61,9 +63,10 @@ export class LanguagePickerModalComponent
           code: language.code,
           label: language.label,
           flag: language.flag ?? language.code,
+          localName,
           // Intl names a language in its own locale differently from our label, such as "français"
-          localName:
-            language.code === activeLang || localName === language.label ? undefined : localName,
+          showLocalName:
+            !!localName && language.code !== activeLang && localName !== language.label,
         };
       })
     );
