@@ -1380,7 +1380,6 @@
         "title": "관리자 권한"
       },
       "language": {
-        "description": "여기서는 원하는 언어를 선택할 수 있어요. 혹시 번역되지 않은 부분이 있거나 모국어를 추가하고 싶다면 연락해주세요.",
         "title": "언어"
       },
       "lighthouseConsole": {

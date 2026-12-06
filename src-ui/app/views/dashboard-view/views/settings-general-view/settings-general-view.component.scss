@@ -4,20 +4,8 @@
   overflow: hidden;
 }
 
-.settings-language {
-  max-width: 100%;
-  display: inline-grid;
-  grid-gap: 0.5em 1em;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(3, 1fr);
-
-  .radio-button-label {
-    white-space: nowrap;
-
-    .fi {
-      margin-right: 0.25em;
-    }
-  }
+.language-dropdown {
+  min-width: 15em;
 }
 
 .settings-lighthouse-console {

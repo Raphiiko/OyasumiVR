@@ -1,0 +1,89 @@
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { TranslocoService } from '@jsverse/transloco';
+import { BaseModalComponent } from '../base-modal/base-modal.component';
+import { fadeUp } from '../../utils/animations';
+import { LANGUAGES } from '../../globals';
+import { AppSettingsService } from '../../services/app-settings.service';
+
+interface LanguageOption {
+  code: string;
+  label: string;
+  flag: string;
+  /** The language's name in the active UI language, unset when it matches the native label. */
+  localName?: string;
+}
+
+@Component({
+  selector: 'app-language-picker-modal',
+  templateUrl: './language-picker-modal.component.html',
+  styleUrls: ['./language-picker-modal.component.scss'],
+  animations: [fadeUp()],
+  standalone: false,
+})
+export class LanguagePickerModalComponent
+  extends BaseModalComponent<void, void>
+  implements OnInit, AfterViewInit
+{
+  private readonly settingsService = inject(AppSettingsService);
+  private readonly transloco = inject(TranslocoService);
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+  readonly currentCode = this.settingsService.settingsSync.userLanguage;
+  readonly options = signal<LanguageOption[]>([]);
+  readonly query = signal('');
+  readonly filteredOptions = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    if (!query) return this.options();
+    return this.options().filter((option) =>
+      [option.label, option.localName, option.code].some((text) =>
+        text?.toLowerCase().includes(query)
+      )
+    );
+  });
+
+  ngOnInit() {
+    const names = new Intl.DisplayNames([toLocale(this.transloco.getActiveLang())], {
+      type: 'language',
+    });
+    this.options.set(
+      LANGUAGES.map((language) => {
+        const localName = names.of(toLocale(language.code));
+        return {
+          code: language.code,
+          label: language.label,
+          flag: language.flag ?? language.code,
+          localName: localName === language.label ? undefined : localName,
+        };
+      })
+    );
+  }
+
+  ngAfterViewInit() {
+    this.searchInput()?.nativeElement.focus();
+  }
+
+  async select(option: LanguageOption) {
+    if (option.code !== this.currentCode) {
+      this.settingsService.updateSettings({ userLanguage: option.code });
+    }
+    await this.close();
+  }
+
+  selectFirstMatch() {
+    const option = this.filteredOptions()[0];
+    if (option) void this.select(option);
+  }
+}
+
+/** Maps OyasumiVR's language codes to BCP 47 tags that Intl understands. */
+function toLocale(code: string): string {
+  return ({ tw: 'zh-Hant', cn: 'zh-Hans' } as Record<string, string>)[code] ?? code;
+}

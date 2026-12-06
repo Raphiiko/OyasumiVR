@@ -1,0 +1,35 @@
+<div class="pane modal modal-md" @fadeUp (clickOutside)="close()">
+  <div class="pane-title" transloco="comp.language-picker-modal.title"></div>
+  <div class="pane-content">
+    <div class="search">
+      <input
+        #searchInput
+        type="text"
+        [placeholder]="'comp.language-picker-modal.search' | transloco"
+        [value]="query()"
+        (input)="query.set(searchInput.value)"
+        (keydown.enter)="selectFirstMatch()"
+      />
+    </div>
+    <div class="language-list">
+      @for (option of filteredOptions(); track option.code) {
+        <button
+          class="language"
+          [class.current]="option.code === currentCode"
+          (click)="select(option)"
+        >
+          <span class="fi fi-{{ option.flag }}"></span>
+          <span class="label">{{ option.label }}</span>
+          @if (option.localName) {
+            <span class="local-name">{{ option.localName }}</span>
+          }
+          @if (option.code === currentCode) {
+            <span class="status" transloco="comp.language-picker-modal.current"></span>
+          }
+        </button>
+      } @empty {
+        <div class="empty" transloco="comp.language-picker-modal.noResults"></div>
+      }
+    </div>
+  </div>
+</div>
