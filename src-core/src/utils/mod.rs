@@ -64,8 +64,8 @@ pub async fn process_ids(process_name: &str) -> Vec<u32> {
         .collect()
 }
 
-/// Ids of the processes that currently hold `path` open. Empty when nothing holds it, or on failure.
-pub fn processes_holding_file(path: &Path) -> Vec<u32> {
+/// Ids of the processes that currently hold `path` open. `None` when the query failed.
+pub fn processes_holding_file(path: &Path) -> Option<Vec<u32>> {
     let mut session_key = [0u16; CCH_RM_SESSION_KEY as usize + 1];
     let mut session = 0u32;
     let start = unsafe { RmStartSession(&mut session, None, PWSTR(session_key.as_mut_ptr())) };
@@ -74,32 +74,39 @@ pub fn processes_holding_file(path: &Path) -> Vec<u32> {
             "[Core] Failed to start a Restart Manager session: {}",
             start.0
         );
-        return vec![];
+        return None;
     }
     let holders = collect_file_holders(session, path);
     let _ = unsafe { RmEndSession(session) };
     holders
 }
 
-fn collect_file_holders(session: u32, path: &Path) -> Vec<u32> {
+fn collect_file_holders(session: u32, path: &Path) -> Option<Vec<u32>> {
     let file: Vec<u16> = path.as_os_str().encode_wide().chain(once(0)).collect();
-    if unsafe { RmRegisterResources(session, Some(&[PCWSTR(file.as_ptr())]), None, None) }
-        != ERROR_SUCCESS
-    {
-        return vec![];
+    let register =
+        unsafe { RmRegisterResources(session, Some(&[PCWSTR(file.as_ptr())]), None, None) };
+    if register != ERROR_SUCCESS {
+        error!(
+            "[Core] Failed to register a file with Restart Manager: {}",
+            register.0
+        );
+        return None;
     }
     // size the buffer, then fetch the holders; the holder set can grow in between
     for _ in 0..3 {
         let (mut needed, mut count, mut reboot_reasons) = (0u32, 0u32, 0u32);
-        if unsafe { RmGetList(session, &mut needed, &mut count, None, &mut reboot_reasons) }
-            != ERROR_MORE_DATA
-            || needed == 0
-        {
-            return vec![];
+        let list =
+            unsafe { RmGetList(session, &mut needed, &mut count, None, &mut reboot_reasons) };
+        if list == ERROR_SUCCESS {
+            return Some(Vec::new());
+        }
+        if list != ERROR_MORE_DATA || needed == 0 {
+            error!("[Core] Failed to list Restart Manager holders: {}", list.0);
+            return None;
         }
         let mut infos = vec![RM_PROCESS_INFO::default(); needed as usize];
         count = needed;
-        if unsafe {
+        let list = unsafe {
             RmGetList(
                 session,
                 &mut needed,
@@ -107,13 +114,18 @@ fn collect_file_holders(session: u32, path: &Path) -> Vec<u32> {
                 Some(infos.as_mut_ptr()),
                 &mut reboot_reasons,
             )
-        } == ERROR_SUCCESS
-        {
+        };
+        if list == ERROR_SUCCESS {
             infos.truncate(count as usize);
-            return infos.iter().map(|info| info.Process.dwProcessId).collect();
+            return Some(infos.iter().map(|info| info.Process.dwProcessId).collect());
+        }
+        if list != ERROR_MORE_DATA {
+            error!("[Core] Failed to list Restart Manager holders: {}", list.0);
+            return None;
         }
     }
-    vec![]
+    error!("[Core] Restart Manager holder list kept changing; giving up for now");
+    None
 }
 
 /// Without `kill`, this only requests a close: the target may ignore it, so the caller must escalate.
