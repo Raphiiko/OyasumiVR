@@ -221,8 +221,8 @@ async fn update_device(device_index: ovr::TrackedDeviceIndex, emit: bool) {
         .ok();
     let is_connected = device_connected(&system, device_index);
     let power_method = power_method_for_dongle(dongle_id.as_deref());
-    // nothing can turn off a device without a power method, whatever OpenVR reports
-    let can_power_off = can_power_off.map(|can| can && power_method != PowerMethod::None);
+    // nothing can turn off a disconnected device or one without a power method, whatever OpenVR reports
+    let can_power_off = can_power_off_device(can_power_off, is_connected, power_method);
     let mut hmd_on_head = None;
     let mut hmd_activity = None;
     let mut display_frequency = None;
@@ -322,6 +322,14 @@ fn power_method_for_dongle(dongle_id: Option<&str>) -> PowerMethod {
         Some(id) if !id.is_empty() => PowerMethod::Lighthouse,
         _ => PowerMethod::None,
     }
+}
+
+fn can_power_off_device(
+    reported: Option<bool>,
+    is_connected: bool,
+    power_method: PowerMethod,
+) -> Option<bool> {
+    reported.map(|can| can && is_connected && power_method != PowerMethod::None)
 }
 
 /// Whether OpenVR reports the device connected. Its activation and deactivation events change this.
@@ -494,6 +502,34 @@ mod tests {
         );
         assert_eq!(power_method_for_dongle(Some("")), PowerMethod::None);
         assert_eq!(power_method_for_dongle(None), PowerMethod::None);
+    }
+
+    #[test]
+    fn can_power_off_requires_a_connected_device_with_a_power_method() {
+        assert_eq!(
+            can_power_off_device(Some(true), true, PowerMethod::Lighthouse),
+            Some(true)
+        );
+        assert_eq!(
+            can_power_off_device(Some(true), true, PowerMethod::Doorman),
+            Some(true)
+        );
+        assert_eq!(
+            can_power_off_device(Some(true), false, PowerMethod::Lighthouse),
+            Some(false)
+        );
+        assert_eq!(
+            can_power_off_device(Some(true), true, PowerMethod::None),
+            Some(false)
+        );
+        assert_eq!(
+            can_power_off_device(Some(false), true, PowerMethod::Lighthouse),
+            Some(false)
+        );
+        assert_eq!(
+            can_power_off_device(None, true, PowerMethod::Lighthouse),
+            None
+        );
     }
 
     #[test]
