@@ -37,6 +37,8 @@ with [SemVer](https://semver.org/) prerelease suffixes:
 
 ### Fixed
 
+- Fixed sleep mode sometimes turning off right after being enabled, when devices that OyasumiVR
+  turned off briefly showed up as turned on again
 - Fixed automatic invite request handling stopping when VRChat rejects OyasumiVR's notification
   connection. OyasumiVR now gets a new token for it, and warns in the message centre when the
   connection keeps failing
