@@ -7,19 +7,21 @@ use events::{VRCLogEvent, VrcLogCurrentFileEvent};
 use log::{debug, info, trace, warn};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
-    collections::HashMap,
-    fs::{read_dir, File},
+    fs::{read_dir, File, OpenOptions},
     io::{BufRead, BufReader},
-    os::windows::prelude::MetadataExt,
+    os::windows::{fs::OpenOptionsExt, prelude::MetadataExt},
     path::{Path, PathBuf},
     sync::Arc,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio_util::sync::CancellationToken;
+use windows_sys::Win32::{
+    Foundation::ERROR_SHARING_VIOLATION,
+    Storage::FileSystem::{FILE_SHARE_DELETE, FILE_SHARE_READ},
+};
 
 static MUTE_LOG_DIR_NO_EXIST_WARNINGS: AtomicBool = AtomicBool::new(false);
 
-const HOLDER_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 const RECENT_WRITE: Duration = Duration::from_secs(60);
 const LOG_AGE_LIMIT: Duration = Duration::from_secs(24 * 60 * 60);
 
@@ -49,6 +51,16 @@ fn is_current_enough(
     let elapsed = |time: Option<SystemTime>| time.and_then(|time| now.duration_since(time).ok());
     elapsed(modified).is_some_and(|duration| duration <= RECENT_WRITE)
         || elapsed(created).is_some_and(|duration| duration <= LOG_AGE_LIMIT)
+}
+
+/// Whether any handle to `path` has write access. Read-only handles, like our own reader, do not count.
+fn is_open_for_writing(path: &Path) -> bool {
+    // omitting FILE_SHARE_WRITE makes Windows reject the open while any handle has write access
+    let probe = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
+        .open(path);
+    matches!(probe, Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32))
 }
 
 fn pick_log_path(
@@ -297,36 +309,13 @@ pub fn start_log_locator_task() -> CancellationToken {
             reader_task_cancellation_token: None,
         };
         let ctx = &mut loop_context;
-        let mut holder_cache: HashMap<PathBuf, (Vec<u32>, Instant)> = HashMap::new();
         while !cancellation_token_internal.is_cancelled() {
             tokio::time::sleep(Duration::from_millis(1000)).await;
-            let vrchat_pids = crate::utils::process_ids("VRChat.exe").await;
-            let attached = ctx.current_log_path.clone();
-            // the holder check blocks for a few hundred milliseconds
-            let (log_path_option, cache) = tokio::task::spawn_blocking(move || {
-                let mut cache = holder_cache;
-                cache.retain(|_, (_, checked_at)| checked_at.elapsed() < HOLDER_CHECK_INTERVAL);
-                let mut held_by_vrchat = |path: &Path| {
-                    if vrchat_pids.is_empty() {
-                        return false;
-                    }
-                    // cache the holders themselves, so a holder exiting takes effect at once
-                    let holders = match cache.get(path) {
-                        Some((holders, _)) => holders.clone(),
-                        None => {
-                            let holders = crate::utils::processes_holding_file(path);
-                            cache.insert(path.to_path_buf(), (holders.clone(), Instant::now()));
-                            holders
-                        }
-                    };
-                    holders.iter().any(|pid| vrchat_pids.contains(pid))
-                };
-                let picked = get_latest_log_path(attached.as_deref(), &mut held_by_vrchat);
-                (picked, cache)
-            })
-            .await
-            .unwrap_or_default();
-            holder_cache = cache;
+            let vrchat_running = crate::utils::is_process_active("VRChat.exe", false).await;
+            let log_path_option =
+                get_latest_log_path(ctx.current_log_path.as_deref(), &mut |path| {
+                    vrchat_running && is_open_for_writing(path)
+                });
             if log_path_option.is_none() {
                 // If we are currently reading a log file, stop the reader task
                 if ctx.current_log_path.is_some() {
@@ -376,13 +365,13 @@ pub fn start_log_locator_task() -> CancellationToken {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_current_enough, parse_datetime_from_line, parse_on_player_joined, parse_on_player_left,
-        pick_log_path, read_complete_line,
+        is_current_enough, is_open_for_writing, parse_datetime_from_line, parse_on_player_joined,
+        parse_on_player_left, pick_log_path, read_complete_line,
     };
     use crate::vrc_log_parser::events::VRCLogEvent;
     use chrono::{Local, TimeZone, Utc};
     use std::{
-        fs,
+        fs::{self, File, OpenOptions},
         path::Path,
         time::{Duration, SystemTime},
     };
@@ -621,5 +610,24 @@ mod tests {
             now
         ));
         assert!(!is_current_enough(None, None, now));
+    }
+
+    #[test]
+    fn counts_a_log_as_open_only_while_a_handle_can_write_to_it() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("output_log_running.txt");
+        let writer = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .unwrap();
+        let _reader = File::open(&path).unwrap();
+        assert!(is_open_for_writing(&path));
+
+        drop(writer);
+        assert!(!is_open_for_writing(&path));
+        assert!(!is_open_for_writing(
+            &dir.path().join("output_log_missing.txt")
+        ));
     }
 }
