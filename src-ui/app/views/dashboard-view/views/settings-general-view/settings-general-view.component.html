@@ -3,25 +3,19 @@
   <div class="pane-content scroll">
     <div class="setting-view-container">
       <div class="setting-category">
-        <h2 transloco="settings.general.language.title"></h2>
-        <p transloco="settings.general.language.description"></p>
-        <div class="settings-language">
-          @for (language of languages; track language) {
-            <label class="radio-button">
-              <input
-                type="radio"
-                name="radio-language"
-                [value]="language.code"
-                [checked]="appSettings.userLanguage === language.code"
-                (change)="setUserLanguage(language.code)"
-              />
-              <span class="radio-button-dot"></span>
-              <span class="radio-button-label">
-                <span class="fi fi-{{ language.flag || language.code }}"></span>
-                <span>{{ language.label }}</span>
-              </span>
-            </label>
-          }
+        <h2 transloco="settings.general.general.title"></h2>
+        <div class="settings">
+          <app-setting-row
+            label="settings.general.language.title"
+            description="settings.general.language.description"
+          >
+            <app-select-box
+              class="language-dropdown"
+              [selected]="languageOption()"
+              [externalPicker]="true"
+              (boxClick)="openLanguagePicker()"
+            ></app-select-box>
+          </app-setting-row>
         </div>
       </div>
 

@@ -53,6 +53,7 @@ import { ElevationPromptSceneModalComponent } from './components/elevation-promp
 import { TelemetryService } from './services/telemetry/telemetry.service';
 import { ErrorReportingService } from './services/telemetry/error-reporting.service';
 import { LanguageSelectModalComponent } from './components/language-select-modal/language-select-modal.component';
+import { LanguagePickerModalComponent } from './components/language-picker-modal/language-picker-modal.component';
 import { AppSettingsService } from './services/app-settings.service';
 import { firstValueFrom } from 'rxjs';
 import { VRChatService } from './services/vrchat-api/vrchat.service';
@@ -354,6 +355,7 @@ import { MigrationCoordinatorService } from './services/migration-coordinator.se
     ConfirmModalComponent,
     ElevationPromptSceneModalComponent,
     LanguageSelectModalComponent,
+    LanguagePickerModalComponent,
     SettingsGeneralViewComponent,
     SettingsNotificationsViewComponent,
     SettingsOscViewComponent,
