@@ -19,9 +19,70 @@ use tokio_util::sync::CancellationToken;
 
 static MUTE_LOG_DIR_NO_EXIST_WARNINGS: AtomicBool = AtomicBool::new(false);
 
-const HOLDER_CHECK_INTERVAL: Duration = Duration::from_secs(30);
+const HOLDER_RETRY_BASE: Duration = Duration::from_secs(5);
+const HOLDER_RETRY_MAX: Duration = Duration::from_secs(60);
 const RECENT_WRITE: Duration = Duration::from_secs(60);
 const LOG_AGE_LIMIT: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// A Restart Manager session is expensive and writes to the Application log, so keep
+/// the answer for as long as the set of VRChat processes is unchanged.
+#[derive(Default)]
+struct HolderCache {
+    vrchat_pids: Vec<u32>,
+    holders: HashMap<PathBuf, Vec<u32>>,
+    retries: HashMap<PathBuf, RetryState>,
+}
+
+#[derive(Default)]
+struct RetryState {
+    failures: u32,
+    retry_at: Option<Instant>,
+}
+
+impl HolderCache {
+    fn sync_processes(&mut self, vrchat_pids: &[u32]) {
+        if self.vrchat_pids != vrchat_pids {
+            self.vrchat_pids = vrchat_pids.to_vec();
+            self.holders.clear();
+            self.retries.clear();
+        }
+    }
+
+    fn holders_for(
+        &mut self,
+        path: &Path,
+        vrchat_pids: &[u32],
+        now: Instant,
+        query: impl FnOnce() -> Option<Vec<u32>>,
+    ) -> Option<Vec<u32>> {
+        self.sync_processes(vrchat_pids);
+        if let Some(holders) = self.holders.get(path) {
+            return Some(holders.clone());
+        }
+        if let Some(retry) = self.retries.get(path) {
+            if retry.retry_at.is_some_and(|retry_at| now < retry_at) {
+                return None;
+            }
+        }
+        match query() {
+            Some(holders) => {
+                self.retries.remove(path);
+                self.holders.insert(path.to_path_buf(), holders.clone());
+                Some(holders)
+            }
+            None => {
+                let retry = self.retries.entry(path.to_path_buf()).or_default();
+                retry.failures = retry.failures.saturating_add(1);
+                let exponent = retry.failures.saturating_sub(1).min(4);
+                let delay = HOLDER_RETRY_BASE
+                    .saturating_mul(1u32 << exponent)
+                    .min(HOLDER_RETRY_MAX);
+                retry.retry_at = Some(now + delay);
+                None
+            }
+        }
+    }
+}
 
 fn get_latest_log_path(
     attached: Option<&str>,
@@ -297,31 +358,31 @@ pub fn start_log_locator_task() -> CancellationToken {
             reader_task_cancellation_token: None,
         };
         let ctx = &mut loop_context;
-        let mut holder_cache: HashMap<PathBuf, (Vec<u32>, Instant)> = HashMap::new();
+        let mut holder_cache = HolderCache::default();
         while !cancellation_token_internal.is_cancelled() {
             tokio::time::sleep(Duration::from_millis(1000)).await;
-            let vrchat_pids = crate::utils::process_ids("VRChat.exe").await;
+            let mut vrchat_pids = crate::utils::process_ids("VRChat.exe").await;
+            vrchat_pids.sort_unstable();
             let attached = ctx.current_log_path.clone();
             // the holder check blocks for a few hundred milliseconds
             let (log_path_option, cache) = tokio::task::spawn_blocking(move || {
                 let mut cache = holder_cache;
-                cache.retain(|_, (_, checked_at)| checked_at.elapsed() < HOLDER_CHECK_INTERVAL);
-                let mut held_by_vrchat = |path: &Path| {
-                    if vrchat_pids.is_empty() {
-                        return false;
-                    }
-                    // cache the holders themselves, so a holder exiting takes effect at once
-                    let holders = match cache.get(path) {
-                        Some((holders, _)) => holders.clone(),
-                        None => {
-                            let holders = crate::utils::processes_holding_file(path);
-                            cache.insert(path.to_path_buf(), (holders.clone(), Instant::now()));
-                            holders
+                let picked = {
+                    let mut held_by_vrchat = |path: &Path| {
+                        cache.sync_processes(&vrchat_pids);
+                        if vrchat_pids.is_empty() {
+                            return false;
                         }
+                        // the holder set only changes when a VRChat process starts or exits
+                        let holders = cache.holders_for(path, &vrchat_pids, Instant::now(), || {
+                            crate::utils::processes_holding_file(path)
+                        });
+                        holders.is_some_and(|holders| {
+                            holders.iter().any(|pid| vrchat_pids.contains(pid))
+                        })
                     };
-                    holders.iter().any(|pid| vrchat_pids.contains(pid))
+                    get_latest_log_path(attached.as_deref(), &mut held_by_vrchat)
                 };
-                let picked = get_latest_log_path(attached.as_deref(), &mut held_by_vrchat);
                 (picked, cache)
             })
             .await
@@ -377,14 +438,14 @@ pub fn start_log_locator_task() -> CancellationToken {
 mod tests {
     use super::{
         is_current_enough, parse_datetime_from_line, parse_on_player_joined, parse_on_player_left,
-        pick_log_path, read_complete_line,
+        pick_log_path, read_complete_line, HolderCache,
     };
     use crate::vrc_log_parser::events::VRCLogEvent;
     use chrono::{Local, TimeZone, Utc};
     use std::{
         fs,
         path::Path,
-        time::{Duration, SystemTime},
+        time::{Duration, Instant, SystemTime},
     };
     use tempfile::tempdir;
 
@@ -621,5 +682,95 @@ mod tests {
             now
         ));
         assert!(!is_current_enough(None, None, now));
+    }
+
+    #[test]
+    fn reuses_a_file_holder_result_while_the_vrchat_processes_are_unchanged() {
+        let mut cache = HolderCache::default();
+        let path = Path::new("output_log_2026-12-08.txt");
+        let now = Instant::now();
+        let mut queries = 0;
+
+        let holders = cache.holders_for(path, &[11, 22], now, || {
+            queries += 1;
+            Some(vec![22])
+        });
+        assert_eq!(holders, Some(vec![22]));
+
+        let holders = cache.holders_for(path, &[11, 22], now + Duration::from_secs(1), || {
+            queries += 1;
+            Some(vec![99])
+        });
+        assert_eq!(holders, Some(vec![22]));
+        assert_eq!(queries, 1);
+
+        let holders = cache.holders_for(path, &[11, 22, 33], now + Duration::from_secs(2), || {
+            queries += 1;
+            Some(vec![33])
+        });
+        assert_eq!(holders, Some(vec![33]));
+        assert_eq!(queries, 2);
+
+        let holders = cache.holders_for(
+            Path::new("output_log_other.txt"),
+            &[11, 22, 33],
+            now + Duration::from_secs(3),
+            || {
+                queries += 1;
+                Some(vec![11])
+            },
+        );
+        assert_eq!(holders, Some(vec![11]));
+        assert_eq!(queries, 3);
+    }
+
+    #[test]
+    fn clears_cached_holders_when_the_vrchat_process_set_becomes_empty() {
+        let mut cache = HolderCache::default();
+        let path = Path::new("output_log_2026-12-09.txt");
+        let now = Instant::now();
+        let mut queries = 0;
+
+        let holders = cache.holders_for(path, &[11], now, || {
+            queries += 1;
+            Some(vec![11])
+        });
+        assert_eq!(holders, Some(vec![11]));
+
+        cache.sync_processes(&[]);
+        let holders = cache.holders_for(path, &[11], now + Duration::from_secs(1), || {
+            queries += 1;
+            Some(vec![99])
+        });
+        assert_eq!(holders, Some(vec![99]));
+        assert_eq!(queries, 2);
+    }
+
+    #[test]
+    fn retries_a_failed_holder_query_after_a_bounded_backoff() {
+        let mut cache = HolderCache::default();
+        let path = Path::new("output_log_2026-12-09.txt");
+        let now = Instant::now();
+        let mut queries = 0;
+
+        let holders = cache.holders_for(path, &[11], now, || {
+            queries += 1;
+            None
+        });
+        assert_eq!(holders, None);
+
+        let holders = cache.holders_for(path, &[11], now + Duration::from_secs(1), || {
+            queries += 1;
+            None
+        });
+        assert_eq!(holders, None);
+        assert_eq!(queries, 1);
+
+        let holders = cache.holders_for(path, &[11], now + Duration::from_secs(6), || {
+            queries += 1;
+            Some(vec![11])
+        });
+        assert_eq!(holders, Some(vec![11]));
+        assert_eq!(queries, 2);
     }
 }
