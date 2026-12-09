@@ -2,7 +2,6 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
-  OnInit,
   computed,
   inject,
   signal,
@@ -12,6 +11,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { BaseModalComponent } from '../base-modal/base-modal.component';
 import { fadeUp } from '../../utils/animations';
 import { LANGUAGES } from '../../globals';
+import { cnComplianceApplied } from '../../cn-compliance';
 import { AppSettingsService } from '../../services/app-settings.service';
 
 interface LanguageOption {
@@ -33,13 +33,32 @@ interface LanguageOption {
 })
 export class LanguagePickerModalComponent
   extends BaseModalComponent<void, void>
-  implements OnInit, AfterViewInit
+  implements AfterViewInit
 {
   private readonly settingsService = inject(AppSettingsService);
   private readonly transloco = inject(TranslocoService);
   private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
   readonly currentCode = this.settingsService.settingsSync.userLanguage;
-  readonly options = signal<LanguageOption[]>([]);
+  private readonly activeLang = this.transloco.getActiveLang();
+  private readonly names = new Intl.DisplayNames([toLocale(this.activeLang)], {
+    type: 'language',
+  });
+  readonly options = computed<LanguageOption[]>(() => {
+    // China compliance can swap the flags in LANGUAGES in place while the picker is open
+    cnComplianceApplied();
+    return LANGUAGES.map((language) => {
+      const localName = this.names.of(toLocale(language.code));
+      return {
+        code: language.code,
+        label: language.label,
+        flag: language.flag ?? language.code,
+        localName,
+        // Intl names a language in its own locale differently from our label, such as "français"
+        showLocalName:
+          !!localName && language.code !== this.activeLang && localName !== language.label,
+      };
+    });
+  });
   readonly query = signal('');
   readonly filteredOptions = computed(() => {
     const query = this.query().trim().toLowerCase();
@@ -50,27 +69,6 @@ export class LanguagePickerModalComponent
       )
     );
   });
-
-  ngOnInit() {
-    const activeLang = this.transloco.getActiveLang();
-    const names = new Intl.DisplayNames([toLocale(activeLang)], {
-      type: 'language',
-    });
-    this.options.set(
-      LANGUAGES.map((language) => {
-        const localName = names.of(toLocale(language.code));
-        return {
-          code: language.code,
-          label: language.label,
-          flag: language.flag ?? language.code,
-          localName,
-          // Intl names a language in its own locale differently from our label, such as "français"
-          showLocalName:
-            !!localName && language.code !== activeLang && localName !== language.label,
-        };
-      })
-    );
-  }
 
   ngAfterViewInit() {
     this.searchInput()?.nativeElement.focus();

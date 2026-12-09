@@ -1,4 +1,11 @@
-import { Component, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  ChangeDetectionStrategy,
+  computed,
+  signal,
+} from '@angular/core';
 import { debounceTime, distinctUntilChanged, filter, Subject } from 'rxjs';
 import {
   APP_SETTINGS_DEFAULT,
@@ -20,6 +27,7 @@ import { ModalService } from 'src-ui/app/services/modal.service';
 import { LanguagePickerModalComponent } from 'src-ui/app/components/language-picker-modal/language-picker-modal.component';
 
 import { LANGUAGES } from '../../../../globals';
+import { cnComplianceApplied } from '../../../../cn-compliance';
 import { vshrink } from '../../../../utils/animations';
 import { flushOnDestroy } from '../../../../utils/rxjs-utils';
 import {
@@ -70,7 +78,12 @@ export class SettingsGeneralViewComponent implements OnInit {
     },
   ];
   sleepModeStartupBehaviourOption: SelectBoxItem | undefined;
-  languageOption: SelectBoxItem | undefined;
+  private readonly userLanguage = signal<string | undefined>(undefined);
+  readonly languageOption = computed(() => {
+    // China compliance can swap the flags in LANGUAGES in place while this view is open
+    cnComplianceApplied();
+    return this.toLanguageOption(this.userLanguage());
+  });
   constructor(
     private lighthouse: LighthouseConsoleService,
     private telemetry: TelemetryService,
@@ -109,14 +122,14 @@ export class SettingsGeneralViewComponent implements OnInit {
     this.settingsService.settings
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((settings) => {
-        this.languageOption = this.toLanguageOption(settings.userLanguage);
+        this.userLanguage.set(settings.userLanguage);
         this.sleepModeStartupBehaviourOption = this.sleepModeStartupBehaviourOptions.find(
           (o) => o.id === settings.sleepModeStartupBehaviour
         );
       });
   }
 
-  private toLanguageOption(code: string): SelectBoxItem | undefined {
+  private toLanguageOption(code: string | undefined): SelectBoxItem | undefined {
     const language = LANGUAGES.find((l) => l.code === code);
     if (!language) return undefined;
     return {

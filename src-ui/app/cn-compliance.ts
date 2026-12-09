@@ -1,8 +1,12 @@
+import { signal } from '@angular/core';
 import { commands, events } from 'src-ui/app/bindings';
 import { LANGUAGES } from './globals';
 import translationContributorData from '../../docs/translation_contributors.json';
 
 let applied = false;
+
+/** Turns true once the flags in LANGUAGES are swapped, which can happen after startup. */
+export const cnComplianceApplied = signal(false);
 
 export async function initCnCompliance() {
   await applyCnCompliance();
@@ -23,4 +27,5 @@ async function applyCnCompliance() {
     if (contributor.flagCode === 'tw') contributor.flagCode = 'hk';
     if (contributor.langCode === 'tw') contributor.langCode = 'hk';
   });
+  cnComplianceApplied.set(true);
 }
