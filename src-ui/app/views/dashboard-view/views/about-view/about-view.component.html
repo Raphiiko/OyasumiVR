@@ -112,7 +112,7 @@
           }
 
           <div class="section-title" transloco="about.translations"></div>
-          @for (language of translationLanguages; track language) {
+          @for (language of translationLanguages(); track language) {
             <div class="credit-row">
               <span class="credit-subject">
                 <span [ngClass]="['fi', 'fi-' + (language.flagCode ?? language.langCode)]"></span>

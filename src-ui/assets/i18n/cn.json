@@ -2021,7 +2021,6 @@
         "title": "管理员权限"
       },
       "language": {
-        "description": "你可以在此处选择你想使用的语言。如果有缺失的翻译，或者你想为你的语言添加支持，请联系我们！",
         "title": "语言"
       },
       "lighthouseConsole": {

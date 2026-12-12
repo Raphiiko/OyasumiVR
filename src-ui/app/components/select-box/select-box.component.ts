@@ -1,4 +1,4 @@
-import { Component, OnInit, input, model } from '@angular/core';
+import { Component, OnInit, input, model, output } from '@angular/core';
 import { TString } from '../../models/translatable-string';
 import { fadeDown, fadeUp } from '../../utils/animations';
 import { SafeHtml } from '@angular/platform-browser';
@@ -26,6 +26,9 @@ export class SelectBoxComponent implements OnInit {
   readonly showPlaceholderInDropdown = input(true);
   readonly selected = model<SelectBoxItem>();
   readonly expandUp = input<boolean | undefined>(false);
+  /** Emits `boxClick` instead of opening the dropdown, for callers that show their own picker. */
+  readonly externalPicker = input(false);
+  readonly boxClick = output<void>();
   collapsed = true;
 
   constructor() {}
@@ -33,6 +36,10 @@ export class SelectBoxComponent implements OnInit {
   ngOnInit(): void {}
 
   clickBox() {
+    if (this.externalPicker()) {
+      if (!this.disabled()) this.boxClick.emit();
+      return;
+    }
     if (!this.collapsed || !this.disabled()) {
       this.collapsed = !this.collapsed;
     }

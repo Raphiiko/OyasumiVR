@@ -810,6 +810,12 @@
     "hotkey-selector": {
       "select": "Set Hotkey"
     },
+    "language-picker-modal": {
+      "current": "Current",
+      "noResults": "No languages match your search.",
+      "search": "Search languages",
+      "title": "Choose a Language"
+    },
     "lv1-id-wizard-modal": {
       "automaticDetection": {
         "detecting": "Detecting identifier...",
@@ -2025,8 +2031,11 @@
         "label": "Allow features that need administrative permissions",
         "title": "Administrative Permissions"
       },
+      "general": {
+        "title": "General"
+      },
       "language": {
-        "description": "You can select your desired language here. If there are any missing translations, or you would like to add support for your language, please get in contact!",
+        "description": "The language OyasumiVR uses for its interface.",
         "title": "Language"
       },
       "lighthouseConsole": {

@@ -1,4 +1,11 @@
-import { Component, DestroyRef, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  ChangeDetectionStrategy,
+  computed,
+  signal,
+} from '@angular/core';
 import { debounceTime, distinctUntilChanged, filter, Subject } from 'rxjs';
 import {
   APP_SETTINGS_DEFAULT,
@@ -15,8 +22,12 @@ import { LighthouseConsoleService } from 'src-ui/app/services/lighthouse-console
 import { AppSettingsService } from 'src-ui/app/services/app-settings.service';
 import { ElevatedSidecarService } from 'src-ui/app/services/elevated-sidecar.service';
 import { FileDialogService } from 'src-ui/app/services/file-dialog.service';
+import { DomSanitizer } from '@angular/platform-browser';
+import { ModalService } from 'src-ui/app/services/modal.service';
+import { LanguagePickerModalComponent } from 'src-ui/app/components/language-picker-modal/language-picker-modal.component';
 
 import { LANGUAGES } from '../../../../globals';
+import { cnComplianceApplied } from '../../../../cn-compliance';
 import { vshrink } from '../../../../utils/animations';
 import { flushOnDestroy } from '../../../../utils/rxjs-utils';
 import {
@@ -37,7 +48,6 @@ export class SettingsGeneralViewComponent implements OnInit {
   readonly defaults = APP_SETTINGS_DEFAULT;
   readonly telemetryDefaults = TELEMETRY_SETTINGS_DEFAULT;
   appSettings: AppSettings = structuredClone(APP_SETTINGS_DEFAULT);
-  languages = LANGUAGES;
   lighthouseConsoleStatus: ExecutableReferenceStatus = 'UNKNOWN';
   lighthouseConsolePathAlert?: {
     text: string;
@@ -68,6 +78,12 @@ export class SettingsGeneralViewComponent implements OnInit {
     },
   ];
   sleepModeStartupBehaviourOption: SelectBoxItem | undefined;
+  private readonly userLanguage = signal<string | undefined>(undefined);
+  readonly languageOption = computed(() => {
+    // China compliance can swap the flags in LANGUAGES in place while this view is open
+    cnComplianceApplied();
+    return this.toLanguageOption(this.userLanguage());
+  });
   constructor(
     private lighthouse: LighthouseConsoleService,
     private telemetry: TelemetryService,
@@ -75,7 +91,9 @@ export class SettingsGeneralViewComponent implements OnInit {
     private settingsService: AppSettingsService,
     private openvr: OpenVRService,
     protected elevatedSidecar: ElevatedSidecarService,
-    private fileDialog: FileDialogService
+    private fileDialog: FileDialogService,
+    private modalService: ModalService,
+    private domSanitizer: DomSanitizer
   ) {}
 
   ngOnInit(): void {
@@ -104,14 +122,27 @@ export class SettingsGeneralViewComponent implements OnInit {
     this.settingsService.settings
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((settings) => {
+        this.userLanguage.set(settings.userLanguage);
         this.sleepModeStartupBehaviourOption = this.sleepModeStartupBehaviourOptions.find(
           (o) => o.id === settings.sleepModeStartupBehaviour
         );
       });
   }
 
-  setUserLanguage(languageCode: string) {
-    this.settingsService.updateSettings({ userLanguage: languageCode });
+  private toLanguageOption(code: string | undefined): SelectBoxItem | undefined {
+    const language = LANGUAGES.find((l) => l.code === code);
+    if (!language) return undefined;
+    return {
+      id: language.code,
+      label: language.label,
+      htmlPrefix: this.domSanitizer.bypassSecurityTrustHtml(
+        `<span class="fi fi-${language.flag || language.code}" style="margin-right: 0.5em"></span>`
+      ),
+    };
+  }
+
+  openLanguagePicker() {
+    this.modalService.addModal(LanguagePickerModalComponent).subscribe();
   }
 
   processLighthouseConsoleStatus(status: ExecutableReferenceStatus) {
