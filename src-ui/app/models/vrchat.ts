@@ -1,7 +1,6 @@
 import type {
   Avatar,
   InviteMessageType as VRChatInviteMessageType,
-  NotificationType as VRChatNotificationType,
   UserStatus as VRChatUserStatus,
 } from 'vrchat';
 
@@ -22,21 +21,6 @@ export const UserStatus = {
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus];
 const _userStatusCoversUpstream: CoversUpstream<VRChatUserStatus, UserStatus> = {};
 void _userStatusCoversUpstream;
-
-export const NotificationType = {
-  Boop: 'boop',
-  FriendRequest: 'friendRequest',
-  Invite: 'invite',
-  InviteResponse: 'inviteResponse',
-  Message: 'message',
-  RequestInvite: 'requestInvite',
-  RequestInviteResponse: 'requestInviteResponse',
-  Votetokick: 'votetokick',
-} as const satisfies Record<string, VRChatNotificationType>;
-export type NotificationType = (typeof NotificationType)[keyof typeof NotificationType];
-const _notificationTypeCoversUpstream: CoversUpstream<VRChatNotificationType, NotificationType> =
-  {};
-void _notificationTypeCoversUpstream;
 
 export const InviteMessageType = {
   Message: 'message',

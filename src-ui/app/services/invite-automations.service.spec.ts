@@ -13,7 +13,7 @@ import type { SleepPreparationService } from './sleep-preparation.service';
 import type { SleepService } from './sleep.service';
 import type { VRChatService } from './vrchat-api/vrchat.service';
 import { AUTOMATION_CONFIGS_DEFAULT, type AutomationConfigs } from '../models/automations';
-import { NotificationType, UserStatus } from '../models/vrchat';
+import { UserStatus } from '../models/vrchat';
 import en from '../../assets/i18n/en.json';
 import { InviteAutomationsService } from './invite-automations.service';
 import type { ExternalLinkService } from './external-link.service';
@@ -83,7 +83,7 @@ function createService(
     telemetry as unknown as TelemetryService,
     {} as ExternalLinkService
   );
-  const receive = (type: string, senderUsername = 'Bob') =>
+  const receive = (type: Notification['type'], senderUsername = 'Bob') =>
     (
       service as unknown as { handleNotification(n: Partial<Notification>): Promise<void> }
     ).handleNotification({
@@ -109,7 +109,7 @@ describe('InviteAutomationsService', () => {
     'notifies after declining an invite request from someone %s',
     async (_, overrides) => {
       const { receive, order } = createService(overrides);
-      await receive(NotificationType.RequestInvite);
+      await receive('requestInvite');
       expect(order).toContain('send: Automatically declined invite request from Bob');
     }
   );
@@ -119,13 +119,13 @@ describe('InviteAutomationsService', () => {
       { onlyIfSleepModeEnabled: true },
       { sleepMode: false }
     );
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     expect(order).toContain('send: Automatically declined invite request from Bob');
   });
 
   it('notifies after declining an invite while asleep', async () => {
     const { receive, order } = createService({ declineInvitesWhileAsleep: true });
-    await receive(NotificationType.Invite);
+    await receive('invite');
     expect(order).toContain('send: Automatically declined invite from Bob');
   });
 
@@ -134,7 +134,7 @@ describe('InviteAutomationsService', () => {
       { listMode: 'WHITELIST', playerIds: [] },
       { notificationEnabled: false }
     );
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     expect(notifications.send).not.toHaveBeenCalled();
   });
 
@@ -144,13 +144,13 @@ describe('InviteAutomationsService', () => {
       playerIds: [],
       declineOnRequest: 'DISABLED',
     });
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     expect(notifications.send).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['invite request', NotificationType.RequestInvite, { listMode: 'WHITELIST', playerIds: [] }],
-    ['invite', NotificationType.Invite, { declineInvitesWhileAsleep: true }],
+    ['invite request', 'requestInvite', { listMode: 'WHITELIST', playerIds: [] }],
+    ['invite', 'invite', { declineInvitesWhileAsleep: true }],
   ] as const)(
     'plays the %s sound without waiting for the notification',
     async (_, type, overrides) => {
@@ -171,7 +171,7 @@ describe('InviteAutomationsService', () => {
       });
       vrchat.user.next({ status });
       vrchat.inviteUser.mockRejectedValue(new VRChatInviteRefusedError('Not allowed'));
-      await receive(NotificationType.RequestInvite);
+      await receive('requestInvite');
       expect(vrchat.deleteNotification).not.toHaveBeenCalled();
       expect(eventLog.logEvent).toHaveBeenCalledExactlyOnceWith({
         type: 'failedInviteRequest',
@@ -187,7 +187,7 @@ describe('InviteAutomationsService', () => {
 
   it('removes the invite request after VRChat accepts the invite', async () => {
     const { receive, vrchat, eventLog } = createService({ listMode: 'DISABLED' });
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     expect(vrchat.inviteUser.mock.invocationCallOrder[0]).toBeLessThan(
       vrchat.deleteNotification.mock.invocationCallOrder[0]
     );
@@ -203,7 +203,7 @@ describe('InviteAutomationsService', () => {
     async (status, failure) => {
       const { receive, vrchat, eventLog } = createService({ listMode: 'DISABLED' });
       vrchat.inviteUser.mockRejectedValue(new Response(null, { status }));
-      await receive(NotificationType.RequestInvite);
+      await receive('requestInvite');
       expect(vrchat.deleteNotification).not.toHaveBeenCalled();
       expect(eventLog.logEvent).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ type: 'failedInviteRequest', failure })
@@ -214,7 +214,7 @@ describe('InviteAutomationsService', () => {
   it('keeps an invite in VRChat and logs a failed decline', async () => {
     const { receive, vrchat, eventLog } = createService({ declineInvitesWhileAsleep: true });
     vrchat.declineInviteOrInviteRequest.mockRejectedValue(new Response(null, { status: 401 }));
-    await receive(NotificationType.Invite);
+    await receive('invite');
     expect(vrchat.deleteNotification).not.toHaveBeenCalled();
     expect(eventLog.logEvent).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'declinedInvite', failure: 'VRCHAT_LOGGED_OUT' })
@@ -230,7 +230,7 @@ describe('InviteAutomationsService', () => {
           `${senderUsername} can't join wrld_4cf554b4-430c-4f8f-b53e-1f294eed230b:1~private(usr_c1644b5b-3ca4-45b4-97c6-a2a0de70d469)`
         )
       );
-      await receive(NotificationType.RequestInvite, senderUsername);
+      await receive('requestInvite', senderUsername);
       expect(telemetry.trackEvent).toHaveBeenCalledExactlyOnceWith('vrchat_invite_refused', {
         message: "<name> can't join <id>:1~private(<id>)",
       });
@@ -241,7 +241,7 @@ describe('InviteAutomationsService', () => {
     const { receive, vrchat, telemetry } = createService({ listMode: 'DISABLED' });
     vrchat.user.next({ status: UserStatus.Active, displayName: 'Alice' });
     vrchat.inviteUser.mockRejectedValue(new VRChatInviteRefusedError("Alice can't invite Bob"));
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     await vi.waitFor(() =>
       expect(telemetry.trackEvent).toHaveBeenCalledExactlyOnceWith('vrchat_invite_refused', {
         message: "<name> can't invite <name>",
@@ -253,7 +253,7 @@ describe('InviteAutomationsService', () => {
     const { receive, vrchat, telemetry } = createService({ listMode: 'DISABLED' });
     vrchat.user.next({ status: UserStatus.Active, displayName: 'Bobby' });
     vrchat.inviteUser.mockRejectedValue(new VRChatInviteRefusedError("Bobby can't invite Bob"));
-    await receive(NotificationType.RequestInvite, 'Bob');
+    await receive('requestInvite', 'Bob');
     await vi.waitFor(() =>
       expect(telemetry.trackEvent).toHaveBeenCalledExactlyOnceWith('vrchat_invite_refused', {
         message: "<name> can't invite <name>",
@@ -268,7 +268,7 @@ describe('InviteAutomationsService', () => {
       vrchat.user.next(null as never);
       throw new VRChatInviteRefusedError("Alice can't invite Bob");
     });
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     await vi.waitFor(() =>
       expect(telemetry.trackEvent).toHaveBeenCalledExactlyOnceWith('vrchat_invite_refused', {
         message: "<name> can't invite <name>",
@@ -279,7 +279,7 @@ describe('InviteAutomationsService', () => {
   it('cuts the reported refusal message to 200 characters', async () => {
     const { receive, vrchat, telemetry } = createService({ listMode: 'DISABLED' });
     vrchat.inviteUser.mockRejectedValue(new VRChatInviteRefusedError('x'.repeat(201)));
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     await vi.waitFor(() =>
       expect(telemetry.trackEvent).toHaveBeenCalledExactlyOnceWith('vrchat_invite_refused', {
         message: 'x'.repeat(200),
@@ -293,7 +293,7 @@ describe('InviteAutomationsService', () => {
       { notificationEnabled: false }
     );
     vrchat.inviteUser.mockRejectedValue(new VRChatInviteRefusedError());
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     expect(notifications.send).not.toHaveBeenCalled();
   });
 
@@ -301,7 +301,7 @@ describe('InviteAutomationsService', () => {
     const { receive, vrchat, telemetry } = createService({ listMode: 'DISABLED' });
     const body = `<html>Bob usr_c1644b5b-3ca4-45b4-97c6-a2a0de70d469 ${'x'.repeat(300)}</html>`;
     vrchat.inviteUser.mockRejectedValue(new VRChatInviteRefusedError(undefined, body));
-    await receive(NotificationType.RequestInvite);
+    await receive('requestInvite');
     const props = (telemetry.trackEvent.mock.calls[0] as unknown[])[1] as Record<string, string>;
     expect(props.message).toBe('');
     expect(props.body.startsWith('<html><name> <id> xxx')).toBe(true);
@@ -313,7 +313,7 @@ describe('InviteAutomationsService', () => {
     vrchat.inviteUser.mockRejectedValue(new VRChatInviteRefusedError());
     const telemetryFailure = Promise.withResolvers<void>();
     telemetry.trackEvent.mockImplementation(() => telemetryFailure.promise);
-    const handled = receive(NotificationType.RequestInvite);
+    const handled = receive('requestInvite');
     await handled;
     telemetryFailure.reject(new Error('offline'));
     await Promise.resolve();

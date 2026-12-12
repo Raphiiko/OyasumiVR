@@ -3,7 +3,7 @@ import { VRChatService } from './vrchat-api/vrchat.service';
 import { AutomationConfigService } from './automation-config.service';
 import { SleepService } from './sleep.service';
 import type { Notification } from 'vrchat';
-import { NotificationType, UserStatus } from '../models/vrchat';
+import { UserStatus } from '../models/vrchat';
 import { error, info, warn } from '@tauri-apps/plugin-log';
 import { firstValueFrom } from 'rxjs';
 import { EventLogService } from './event-log.service';
@@ -56,10 +56,10 @@ export class InviteAutomationsService {
 
   private async handleNotification(notification: Notification): Promise<void> {
     switch (notification.type) {
-      case NotificationType.RequestInvite:
+      case 'requestInvite':
         await this.handleRequestInviteNotification(notification);
         break;
-      case NotificationType.Invite:
+      case 'invite':
         await this.handleInviteNotification(notification);
         break;
     }
