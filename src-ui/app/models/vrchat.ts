@@ -1,9 +1,12 @@
 import type {
   Avatar,
   InviteMessageType as VRChatInviteMessageType,
-  NotificationType as VRChatNotificationType,
+  Notification,
   UserStatus as VRChatUserStatus,
 } from 'vrchat';
+
+// the package tags its catch-all member with the literal type 'NotificationUnknown'
+type VRChatNotificationType = Exclude<Notification['type'], 'NotificationUnknown'>;
 
 // `satisfies` only checks that each value is a valid upstream member, not that
 // every member is present. CoversUpstream fails the build when the dependency
