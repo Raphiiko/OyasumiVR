@@ -22,6 +22,7 @@ with [SemVer](https://semver.org/) prerelease suffixes:
 - A maximum brightness setting for each Steam Frame, from 100% to 125%
 - Opening a device's page by clicking it in the device list on the overview
 - Turning off controllers and trackers connected through openhouse Doorman dongles
+- Optional switches in the debug report dialog to include SteamVR and VRChat logs
 
 ### Changed
 
@@ -34,6 +35,10 @@ with [SemVer](https://semver.org/) prerelease suffixes:
 - Buttons in the message centre now show a spinner while their action runs
 - The message centre no longer shows a separate GPU automations warning when administrative
   permissions could not be enabled
+- Replaced the language grid in General settings with a searchable language picker
+- Replaced the brightness modes help dialog with an interactive demo
+- Error messages now offer uploading a debug report instead of pointing to the log folder
+- Simplified the collapsed release rows in Settings > Updates
 
 ### Fixed
 
@@ -42,6 +47,14 @@ with [SemVer](https://semver.org/) prerelease suffixes:
   connection keeps failing
 - Fixed enabling administrative permissions failing when they took longer than 20 seconds to start
 - Fixed the SteamVR overlays not showing when OyasumiVR runs as administrator
+- Fixed OyasumiVR flooding the Windows Application event log with Restart Manager "Machine restart
+  is required" events while VRChat is running
+- Fixed the "Lighthouse Console Unavailable" message centre warning showing when no connected
+  devices use the Lighthouse console
+- Fixed powered-off OpenVR controllers and trackers keeping power-off controls enabled after
+  disconnecting
+- Fixed Steam Frame controller turn-offs showing a false failure toast when a controller was already
+  disconnected or turning off
 
 ### Security
 
