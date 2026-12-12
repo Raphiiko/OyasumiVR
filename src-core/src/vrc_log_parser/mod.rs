@@ -56,20 +56,24 @@ fn is_current_enough(
 /// Whether any handle to `path` has write access while still allowing shared reads.
 /// Read-only handles, including exclusive readers, return false.
 fn is_open_for_writing(path: &Path) -> bool {
-    // omitting FILE_SHARE_WRITE makes Windows reject the open while any handle has write access
-    let probe = OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
-        .open(path);
-    if !matches!(probe, Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)) {
-        return false;
-    }
-    // confirm the conflict came from omitting FILE_SHARE_WRITE, not from a handle denying shared reads
-    OpenOptions::new()
+    // hold a shared read handle so no handle on this file can deny FILE_SHARE_READ during the probe
+    let Ok(shared_read) = OpenOptions::new()
         .read(true)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
         .open(path)
-        .is_ok()
+    else {
+        return false;
+    };
+    // omitting FILE_SHARE_WRITE makes Windows reject the open while any handle has write access
+    let has_writer = matches!(
+        OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
+            .open(path),
+        Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)
+    );
+    drop(shared_read);
+    has_writer
 }
 
 fn pick_log_path(
