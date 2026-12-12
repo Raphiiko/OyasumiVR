@@ -3,22 +3,19 @@ import { commands, events } from 'src-ui/app/bindings';
 import { LANGUAGES } from './globals';
 import translationContributorData from '../../docs/translation_contributors.json';
 
-let applied = false;
-
 /** Turns true once the flags in LANGUAGES are swapped, which can happen after startup. */
 export const cnComplianceApplied = signal(false);
 
 export async function initCnCompliance() {
-  await applyCnCompliance();
   // The marker file answers on its own, but the Steam China launcher check only answers once
-  // Steamworks has finished initializing.
+  // Steamworks has finished initializing. Listen first, so a start during the first check counts.
   await events.steamworksReadyEvent.listen(() => applyCnCompliance());
+  await applyCnCompliance();
 }
 
 async function applyCnCompliance() {
-  if (applied) return;
+  if (cnComplianceApplied()) return;
   if (!(await commands.cnComplianceMode())) return;
-  applied = true;
   LANGUAGES.filter((language) => language.flag === 'tw').forEach(
     (language) => (language.flag = 'hk')
   );

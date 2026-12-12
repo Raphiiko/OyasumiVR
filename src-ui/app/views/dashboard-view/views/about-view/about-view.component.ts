@@ -6,6 +6,7 @@ import {
   OnDestroy,
   OnInit,
   ViewChild,
+  computed,
 } from '@angular/core';
 import { getVersion } from '../../../../utils/app-utils';
 import { BackgroundService } from '../../../../services/background.service';
@@ -15,6 +16,7 @@ import { vshrink } from '../../../../utils/animations';
 import { shuffle } from 'lodash';
 import { warn } from '@tauri-apps/plugin-log';
 import translationContributorData from '../../../../../../docs/translation_contributors.json';
+import { cnComplianceApplied } from '../../../../cn-compliance';
 import { fetch } from '@tauri-apps/plugin-http';
 
 interface SupporterTier {
@@ -77,9 +79,11 @@ export class AboutViewComponent implements OnInit, AfterViewInit, OnDestroy {
 
   protected readonly contributionGroups: ContributionGroup[] = groupByType(this.contributors);
 
-  protected readonly translationLanguages: TranslationLanguage[] = groupByLanguage(
-    translationContributorData
-  );
+  // China compliance can swap the flags in the contributor data in place while this view is open
+  protected readonly translationLanguages = computed<TranslationLanguage[]>(() => {
+    cnComplianceApplied();
+    return groupByLanguage(translationContributorData);
+  });
 
   version?: string;
 
