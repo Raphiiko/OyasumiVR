@@ -17,7 +17,7 @@ use std::{
 use tokio_util::sync::CancellationToken;
 use windows_sys::Win32::{
     Foundation::ERROR_SHARING_VIOLATION,
-    Storage::FileSystem::{FILE_SHARE_DELETE, FILE_SHARE_READ},
+    Storage::FileSystem::{FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE},
 };
 
 static MUTE_LOG_DIR_NO_EXIST_WARNINGS: AtomicBool = AtomicBool::new(false);
@@ -53,14 +53,23 @@ fn is_current_enough(
         || elapsed(created).is_some_and(|duration| duration <= LOG_AGE_LIMIT)
 }
 
-/// Whether any handle to `path` has write access. Read-only handles, like our own reader, do not count.
+/// Whether any handle to `path` has write access while still allowing shared reads.
+/// Read-only handles, including exclusive readers, return false.
 fn is_open_for_writing(path: &Path) -> bool {
     // omitting FILE_SHARE_WRITE makes Windows reject the open while any handle has write access
     let probe = OpenOptions::new()
         .read(true)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE)
         .open(path);
-    matches!(probe, Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32))
+    if !matches!(probe, Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32)) {
+        return false;
+    }
+    // confirm the conflict came from omitting FILE_SHARE_WRITE, not from a handle denying shared reads
+    OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .open(path)
+        .is_ok()
 }
 
 fn pick_log_path(
@@ -372,6 +381,7 @@ mod tests {
     use chrono::{Local, TimeZone, Utc};
     use std::{
         fs::{self, File, OpenOptions},
+        os::windows::fs::OpenOptionsExt,
         path::Path,
         time::{Duration, SystemTime},
     };
@@ -621,11 +631,20 @@ mod tests {
             .append(true)
             .open(&path)
             .unwrap();
-        let _reader = File::open(&path).unwrap();
+        let reader = File::open(&path).unwrap();
         assert!(is_open_for_writing(&path));
 
         drop(writer);
         assert!(!is_open_for_writing(&path));
+
+        drop(reader);
+        let _exclusive_reader = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        assert!(!is_open_for_writing(&path));
+
         assert!(!is_open_for_writing(
             &dir.path().join("output_log_missing.txt")
         ));
