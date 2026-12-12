@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { error } from '@tauri-apps/plugin-log';
 import { commands, events } from 'src-ui/app/bindings';
 import { LANGUAGES } from './globals';
 import translationContributorData from '../../docs/translation_contributors.json';
@@ -9,7 +10,9 @@ export const cnComplianceApplied = signal(false);
 export async function initCnCompliance() {
   // The marker file answers on its own, but the Steam China launcher check only answers once
   // Steamworks has finished initializing. Listen first, so a start during the first check counts.
-  await events.steamworksReadyEvent.listen(() => applyCnCompliance());
+  await events.steamworksReadyEvent
+    .listen(() => applyCnCompliance())
+    .catch((e) => error(String(e)));
   await applyCnCompliance();
 }
 
