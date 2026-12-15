@@ -55,6 +55,8 @@ with [SemVer](https://semver.org/) prerelease suffixes:
   disconnecting
 - Fixed Steam Frame controller turn-offs showing a false failure toast when a controller was already
   disconnected or turning off
+- Fixed Steam still showing OyasumiVR as running after you closed it, when a run automation had
+  started a program that keeps running in the background, such as the adb server
 
 ### Security
 
