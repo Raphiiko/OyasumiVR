@@ -6,8 +6,9 @@ use super::{
     models::{Output, WindowsPowerPolicy},
     VRCHAT_ACTIVE,
 };
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use oyasumivr_shared::windows::is_elevated;
+use std::os::windows::ffi::OsStrExt;
 use std::process::Command;
 use std::{env, os::windows::process::CommandExt, path::PathBuf};
 use tauri_plugin_shell::{process::CommandEvent, Error, ShellExt};
@@ -15,6 +16,18 @@ use tokio::fs::File;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::oneshot;
 use uuid::Uuid;
+use windows::core::{w, IUnknown, Interface, BSTR, PCWSTR};
+use windows::Win32::Foundation::E_FAIL;
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CoSetProxyBlanket, CLSCTX_INPROC_SERVER,
+    COINIT_MULTITHREADED, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
+};
+use windows::Win32::System::Rpc::{RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE};
+use windows::Win32::System::Variant::VARIANT;
+use windows::Win32::System::Wmi::{
+    IWbemClassObject, IWbemLocator, IWbemServices, WbemLocator, WBEM_FLAG_RETURN_WBEM_COMPLETE,
+};
+use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
 #[tauri::command]
@@ -163,7 +176,19 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
         batch_path.display()
     );
 
-    // run the batch file in a console without a window
+    // run the batch file through WMI, falling back to a direct child process
+    let command_line = format!("cmd.exe /C \"\"{}\"\"", batch_path.display());
+    match tokio::task::spawn_blocking(move || create_process_through_wmi(&command_line)).await {
+        Ok(Ok(pid)) => {
+            debug!("[Core] Started cmd.exe through WMI with PID: {pid}");
+            return Ok(());
+        }
+        Ok(Err(e)) => {
+            warn!("[Core] Could not start cmd.exe through WMI, starting it directly: {e}")
+        }
+        Err(e) => warn!("[Core] Could not start cmd.exe through WMI, starting it directly: {e}"),
+    }
+
     let mut cmd_builder = Command::new("cmd");
     cmd_builder.args(["/C", batch_path.to_str().unwrap()]);
     // DETACHED_PROCESS would leave cmd without a console, and then it runs nothing at all
@@ -206,6 +231,110 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
             Err(e.to_string())
         }
     }
+}
+
+/// Starts `command_line` in a hidden console through WMI, in OyasumiVR's current directory.
+/// Steam counts every descendant of OyasumiVR as OyasumiVR, but not a process that WMI creates.
+fn create_process_through_wmi(command_line: &str) -> windows::core::Result<u32> {
+    unsafe {
+        // connect to the local WMI service
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let locator: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)?;
+        let empty = BSTR::new();
+        let services = locator.ConnectServer(
+            &BSTR::from("ROOT\\CIMV2"),
+            &empty,
+            &empty,
+            &empty,
+            0,
+            &empty,
+            None,
+        )?;
+        // Win32_Process.Create needs the impersonate level, COM defaults to identify
+        CoSetProxyBlanket(
+            &services,
+            RPC_C_AUTHN_WINNT,
+            RPC_C_AUTHZ_NONE,
+            None,
+            RPC_C_AUTHN_LEVEL_CALL,
+            RPC_C_IMP_LEVEL_IMPERSONATE,
+            None,
+            EOAC_NONE,
+        )?;
+
+        // fill in the parameters of Win32_Process.Create
+        let startup = wmi_class(&services, "Win32_ProcessStartup")?.SpawnInstance(0)?;
+        startup.Put(w!("ShowWindow"), 0, &VARIANT::from(SW_HIDE.0), 0)?;
+        let mut in_signature = None;
+        wmi_class(&services, "Win32_Process")?.GetMethod(
+            w!("Create"),
+            0,
+            &mut in_signature,
+            std::ptr::null_mut(),
+        )?;
+        let params = in_signature
+            .ok_or_else(windows::core::Error::empty)?
+            .SpawnInstance(0)?;
+        params.Put(w!("CommandLine"), 0, &VARIANT::from(command_line), 0)?;
+        if let Ok(cwd) = env::current_dir() {
+            params.Put(
+                w!("CurrentDirectory"),
+                0,
+                &VARIANT::from(BSTR::from_wide(
+                    &cwd.as_os_str().encode_wide().collect::<Vec<_>>(),
+                )),
+                0,
+            )?;
+        }
+        params.Put(
+            w!("ProcessStartupInformation"),
+            0,
+            &VARIANT::from(startup.cast::<IUnknown>()?),
+            0,
+        )?;
+
+        // start the process
+        let mut output = None;
+        services.ExecMethod(
+            &BSTR::from("Win32_Process"),
+            &BSTR::from("Create"),
+            WBEM_FLAG_RETURN_WBEM_COMPLETE,
+            None,
+            &params,
+            Some(&mut output),
+            None,
+        )?;
+        let output = output.ok_or_else(windows::core::Error::empty)?;
+        let return_value = wmi_property_i32(&output, w!("ReturnValue"))?;
+        if return_value != 0 {
+            return Err(windows::core::Error::new(
+                E_FAIL,
+                format!("Win32_Process.Create returned {return_value}"),
+            ));
+        }
+        Ok(wmi_property_i32(&output, w!("ProcessId"))? as u32)
+    }
+}
+
+unsafe fn wmi_class(
+    services: &IWbemServices,
+    name: &str,
+) -> windows::core::Result<IWbemClassObject> {
+    let mut class = None;
+    services.GetObject(
+        &BSTR::from(name),
+        WBEM_FLAG_RETURN_WBEM_COMPLETE,
+        None,
+        Some(&mut class),
+        None,
+    )?;
+    class.ok_or_else(windows::core::Error::empty)
+}
+
+unsafe fn wmi_property_i32(object: &IWbemClassObject, name: PCWSTR) -> windows::core::Result<i32> {
+    let mut value = VARIANT::default();
+    object.Get(name, 0, &mut value, None, None)?;
+    i32::try_from(&value)
 }
 
 #[tauri::command]
