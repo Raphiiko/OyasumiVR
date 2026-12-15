@@ -190,6 +190,7 @@ pub fn register_notification_app_id(app_handle: &tauri::AppHandle) {
 }
 
 /// Cleanup old batch files created by run_cmd_commands
+/// Keeps files younger than a day: cmd.exe rereads a batch file between lines, and the batch can outlive OyasumiVR.
 pub async fn cleanup_batch_files() {
     let temp_dir = env::temp_dir();
 
@@ -200,6 +201,15 @@ pub async fn cleanup_batch_files() {
                 if let Some(filename) = entry.file_name().to_str() {
                     // Check if this is one of our batch files
                     if filename.starts_with("oyasumi_") && filename.ends_with(".bat") {
+                        let age = entry
+                            .metadata()
+                            .await
+                            .and_then(|metadata| metadata.modified())
+                            .ok()
+                            .and_then(|modified| modified.elapsed().ok());
+                        if !age.is_some_and(|age| age > Duration::from_secs(24 * 60 * 60)) {
+                            continue;
+                        }
                         let file_path = entry.path();
                         match tokio::fs::remove_file(&file_path).await {
                             Ok(_) => {

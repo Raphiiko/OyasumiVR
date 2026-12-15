@@ -25,7 +25,8 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Rpc::{RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::System::Wmi::{
-    IWbemClassObject, IWbemLocator, IWbemServices, WbemLocator, WBEM_FLAG_RETURN_WBEM_COMPLETE,
+    IWbemClassObject, IWbemLocator, IWbemServices, WbemLocator, WBEM_FLAG_CONNECT_USE_MAX_WAIT,
+    WBEM_FLAG_RETURN_WBEM_COMPLETE,
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
@@ -177,10 +178,11 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
     );
 
     // run the batch file through WMI, falling back to a direct child process
+    // cmd /C strips the outer quote pair when the path holds & or (), so the inner pair must stay
     let command_line = format!("cmd.exe /C \"\"{}\"\"", batch_path.display());
     match tokio::task::spawn_blocking(move || create_process_through_wmi(&command_line)).await {
         Ok(Ok(pid)) => {
-            debug!("[Core] Started cmd.exe through WMI with PID: {pid}");
+            debug!("[Core] Started cmd.exe through WMI with PID: {pid:?}");
             return Ok(());
         }
         Ok(Err(e)) => {
@@ -235,7 +237,8 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
 
 /// Starts `command_line` in a hidden console through WMI, in OyasumiVR's current directory.
 /// Steam counts every descendant of OyasumiVR as OyasumiVR, but not a process that WMI creates.
-fn create_process_through_wmi(command_line: &str) -> windows::core::Result<u32> {
+/// Once this returns Ok the process exists, even when its PID could not be read.
+fn create_process_through_wmi(command_line: &str) -> windows::core::Result<Option<u32>> {
     unsafe {
         // connect to the local WMI service
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -246,7 +249,7 @@ fn create_process_through_wmi(command_line: &str) -> windows::core::Result<u32> 
             &empty,
             &empty,
             &empty,
-            0,
+            WBEM_FLAG_CONNECT_USE_MAX_WAIT.0,
             &empty,
             None,
         )?;
@@ -312,7 +315,9 @@ fn create_process_through_wmi(command_line: &str) -> windows::core::Result<u32> 
                 format!("Win32_Process.Create returned {return_value}"),
             ));
         }
-        Ok(wmi_property_i32(&output, w!("ProcessId"))? as u32)
+        Ok(wmi_property_i32(&output, w!("ProcessId"))
+            .ok()
+            .map(|pid| pid as u32))
     }
 }
 
