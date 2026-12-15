@@ -11,11 +11,16 @@ use oyasumivr_shared::windows::is_elevated;
 use std::os::windows::ffi::OsStrExt;
 use std::process::Command;
 use std::time::Duration;
-use std::{env, os::windows::process::CommandExt, path::PathBuf};
+use std::{
+    env,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+};
 use tauri_plugin_shell::{process::CommandEvent, Error, ShellExt};
 use tokio::fs::File;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::oneshot;
+use tokio::time::Instant;
 use uuid::Uuid;
 use windows::core::{w, IUnknown, Interface, BSTR, PCWSTR};
 use windows::Win32::Foundation::E_FAIL;
@@ -182,38 +187,36 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
         batch_path.display()
     );
 
-    // run the batch file through WMI, falling back to a direct child process
-    // each start first renames the batch file, so only one of them can ever run it
-    // cmd /C strips the first and last quote, so the outer pair keeps the quoted paths intact
-    // cmd rereads the batch between lines, so 9< holds it open against startup cleanup
-    let wmi_path = batch_path.with_file_name(format!("oyasumi_{batch_id}_wmi.bat"));
-    let command_line = format!(
-        "cmd.exe /C \"ren \"{}\" \"oyasumi_{batch_id}_wmi.bat\" && \"{1}\" 9<\"{1}\"\"",
-        batch_path.display(),
-        wmi_path.display()
-    );
+    // start the batch file through WMI
+    let deadline = Instant::now() + WMI_START_TIMEOUT;
+    let command_line = wmi_command_line(&batch_path);
     let wmi_start = tokio::task::spawn_blocking(move || create_process_through_wmi(&command_line));
-    match tokio::time::timeout(WMI_START_TIMEOUT, wmi_start).await {
+    match tokio::time::timeout_at(deadline, wmi_start).await {
         Ok(Ok(Ok(pid))) => {
             debug!("[Core] Started cmd.exe through WMI with PID: {pid:?}");
-            return Ok(());
+            // WMI reports success before cmd.exe claims the batch file, and that claim can fail
+            while batch_path.exists() && Instant::now() < deadline {
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
         }
         Ok(Ok(Err(e))) => warn!("[Core] Could not start cmd.exe through WMI: {e}"),
         Ok(Err(e)) => warn!("[Core] Could not start cmd.exe through WMI: {e}"),
         Err(_) => warn!("[Core] WMI did not start cmd.exe within {WMI_START_TIMEOUT:?}"),
     }
 
-    // claim the batch file for the direct start
-    let direct_path = batch_path.with_file_name(format!("oyasumi_{batch_id}_direct.bat"));
-    if let Err(e) = tokio::fs::rename(&batch_path, &direct_path).await {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            info!("[Core] WMI started the batch file after all, not starting it directly");
+    // start it as a direct child process when WMI did not claim it
+    let batch_path = match claim_for_direct_start(&batch_path) {
+        Ok(Some(direct_path)) => direct_path,
+        Ok(None) => {
+            debug!("[Core] WMI runs the batch file");
             return Ok(());
         }
-        error!("[Core] Could not claim the batch file for a direct start: {e}");
-        return Err(e.to_string());
-    }
-    let batch_path = direct_path;
+        Err(e) => {
+            error!("[Core] Could not claim the batch file for a direct start: {e}");
+            return Err(e.to_string());
+        }
+    };
+    warn!("[Core] WMI did not claim the batch file, starting it directly");
 
     let mut cmd_builder = Command::new("cmd");
     cmd_builder.raw_arg(format!("/C \"\"{0}\" 9<\"{0}\"\"", batch_path.display()));
@@ -257,6 +260,35 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
             Err(e.to_string())
         }
     }
+}
+
+/// Builds the command that claims the batch file by renaming it, then runs it.
+/// `claim_for_direct_start` renames the same file, so only one of the two starts can run it.
+fn wmi_command_line(batch_path: &Path) -> String {
+    let wmi_path = claimed_path(batch_path, "wmi");
+    // cmd /C strips the first and last quote, so the outer pair keeps the quoted paths intact
+    // cmd rereads the batch between lines, so 9< holds it open against startup cleanup
+    format!(
+        "cmd.exe /C \"ren \"{}\" \"{}\" && \"{2}\" 9<\"{2}\"\"",
+        batch_path.display(),
+        wmi_path.file_name().unwrap_or_default().to_string_lossy(),
+        wmi_path.display()
+    )
+}
+
+/// Claims the batch file for a direct start. `None` means that the WMI start claimed it first.
+fn claim_for_direct_start(batch_path: &Path) -> std::io::Result<Option<PathBuf>> {
+    let direct_path = claimed_path(batch_path, "direct");
+    match std::fs::rename(batch_path, &direct_path) {
+        Ok(()) => Ok(Some(direct_path)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+fn claimed_path(batch_path: &Path, claimant: &str) -> PathBuf {
+    let stem = batch_path.file_stem().unwrap_or_default().to_string_lossy();
+    batch_path.with_file_name(format!("{stem}_{claimant}.bat"))
 }
 
 /// Starts `command_line` in a hidden console through WMI, in OyasumiVR's current directory.
@@ -571,4 +603,69 @@ pub async fn set_mic_activity_device_id(device_id: Option<String>) {
 #[specta::specta]
 pub async fn is_elevation_security_disabled() -> bool {
     crate::os::elevation::is_elevation_security_disabled()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Creates a batch file that adds one line to `runs.txt`, in a folder cmd has to quote.
+    fn batch_file() -> (tempfile::TempDir, PathBuf, PathBuf) {
+        let dir = tempfile::Builder::new()
+            .prefix("batch & (test) ")
+            .tempdir()
+            .unwrap();
+        let batch_path = dir.path().join("oyasumi_test.bat");
+        std::fs::write(&batch_path, "@echo run>>\"%~dp0runs.txt\"\r\n").unwrap();
+        let runs_path = dir.path().join("runs.txt");
+        (dir, batch_path, runs_path)
+    }
+
+    /// Runs the WMI command line the way WMI does, and waits for it to exit.
+    fn run_wmi_command_line(command_line: &str) {
+        let args = command_line.strip_prefix("cmd.exe ").unwrap();
+        Command::new("cmd.exe")
+            .raw_arg(args)
+            .creation_flags(CREATE_NO_WINDOW)
+            .status()
+            .unwrap();
+    }
+
+    #[test]
+    fn a_batch_file_the_wmi_start_claimed_is_not_started_directly() {
+        let (_dir, batch_path, runs_path) = batch_file();
+
+        run_wmi_command_line(&wmi_command_line(&batch_path));
+
+        assert_eq!(std::fs::read_to_string(runs_path).unwrap(), "run\r\n");
+        assert_eq!(claim_for_direct_start(&batch_path).unwrap(), None);
+    }
+
+    #[test]
+    fn a_late_wmi_start_does_not_run_a_batch_file_the_direct_start_claimed() {
+        let (_dir, batch_path, runs_path) = batch_file();
+        let command_line = wmi_command_line(&batch_path);
+
+        let direct_path = claim_for_direct_start(&batch_path).unwrap().unwrap();
+        run_wmi_command_line(&command_line);
+
+        assert!(direct_path.exists());
+        assert!(!runs_path.exists());
+    }
+
+    #[test]
+    fn a_batch_file_that_cannot_be_claimed_is_an_error() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (_dir, batch_path, runs_path) = batch_file();
+        let _lock = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1)
+            .open(&batch_path)
+            .unwrap();
+
+        run_wmi_command_line(&wmi_command_line(&batch_path));
+
+        assert!(!runs_path.exists());
+        assert!(claim_for_direct_start(&batch_path).is_err());
+    }
 }
