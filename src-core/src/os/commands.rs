@@ -178,8 +178,10 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
     );
 
     // run the batch file through WMI, falling back to a direct child process
-    // cmd /C strips the outer quote pair when the path holds & or (), so the inner pair must stay
-    let command_line = format!("cmd.exe /C \"\"{}\"\"", batch_path.display());
+    // cmd /C strips the first and last quote, so the outer pair keeps the quoted paths intact
+    // cmd rereads the batch between lines, so 9< holds it open against startup cleanup
+    let cmd_args = format!("/C \"\"{0}\" 9<\"{0}\"\"", batch_path.display());
+    let command_line = format!("cmd.exe {cmd_args}");
     match tokio::task::spawn_blocking(move || create_process_through_wmi(&command_line)).await {
         Ok(Ok(pid)) => {
             debug!("[Core] Started cmd.exe through WMI with PID: {pid:?}");
@@ -192,7 +194,7 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
     }
 
     let mut cmd_builder = Command::new("cmd");
-    cmd_builder.args(["/C", batch_path.to_str().unwrap()]);
+    cmd_builder.raw_arg(&cmd_args);
     // DETACHED_PROCESS would leave cmd without a console, and then it runs nothing at all
     cmd_builder.creation_flags(CREATE_NO_WINDOW);
 
