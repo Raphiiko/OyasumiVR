@@ -11,18 +11,14 @@ use oyasumivr_shared::windows::is_elevated;
 use std::os::windows::ffi::OsStrExt;
 use std::process::Command;
 use std::time::Duration;
-use std::{
-    env,
-    os::windows::process::CommandExt,
-    path::{Path, PathBuf},
-};
+use std::{env, os::windows::process::CommandExt, path::PathBuf};
 use tauri_plugin_shell::{process::CommandEvent, Error, ShellExt};
 use tokio::fs::File;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::oneshot;
 use uuid::Uuid;
 use windows::core::{w, IUnknown, Interface, BSTR, PCWSTR};
-use windows::Win32::Foundation::{ERROR_SHARING_VIOLATION, E_FAIL};
+use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoSetProxyBlanket, CLSCTX_INPROC_SERVER,
     COINIT_MULTITHREADED, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
@@ -187,10 +183,15 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
     );
 
     // run the batch file through WMI, falling back to a direct child process
+    // each start first renames the batch file, so only one of them can ever run it
     // cmd /C strips the first and last quote, so the outer pair keeps the quoted paths intact
-    // cmd rereads the batch between lines, so 9< holds it open against cleanup and renames
-    let cmd_args = |path: &Path| format!("/C \"\"{0}\" 9<\"{0}\"\"", path.display());
-    let command_line = format!("cmd.exe {}", cmd_args(&batch_path));
+    // cmd rereads the batch between lines, so 9< holds it open against startup cleanup
+    let wmi_path = batch_path.with_file_name(format!("oyasumi_{batch_id}_wmi.bat"));
+    let command_line = format!(
+        "cmd.exe /C \"ren \"{}\" \"oyasumi_{batch_id}_wmi.bat\" && \"{1}\" 9<\"{1}\"\"",
+        batch_path.display(),
+        wmi_path.display()
+    );
     let wmi_start = tokio::task::spawn_blocking(move || create_process_through_wmi(&command_line));
     match tokio::time::timeout(WMI_START_TIMEOUT, wmi_start).await {
         Ok(Ok(Ok(pid))) => {
@@ -202,22 +203,20 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
         Err(_) => warn!("[Core] WMI did not start cmd.exe within {WMI_START_TIMEOUT:?}"),
     }
 
-    // move the batch file away, so a late WMI start finds nothing to run
+    // claim the batch file for the direct start
     let direct_path = batch_path.with_file_name(format!("oyasumi_{batch_id}_direct.bat"));
-    let batch_path = match tokio::fs::rename(&batch_path, &direct_path).await {
-        Ok(()) => direct_path,
-        Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION.0 as i32) => {
+    if let Err(e) = tokio::fs::rename(&batch_path, &direct_path).await {
+        if e.kind() == std::io::ErrorKind::NotFound {
             info!("[Core] WMI started the batch file after all, not starting it directly");
             return Ok(());
         }
-        Err(e) => {
-            warn!("[Core] Could not move the batch file before starting it directly: {e}");
-            batch_path
-        }
-    };
+        error!("[Core] Could not claim the batch file for a direct start: {e}");
+        return Err(e.to_string());
+    }
+    let batch_path = direct_path;
 
     let mut cmd_builder = Command::new("cmd");
-    cmd_builder.raw_arg(cmd_args(&batch_path));
+    cmd_builder.raw_arg(format!("/C \"\"{0}\" 9<\"{0}\"\"", batch_path.display()));
     // DETACHED_PROCESS would leave cmd without a console, and then it runs nothing at all
     cmd_builder.creation_flags(CREATE_NO_WINDOW);
 
