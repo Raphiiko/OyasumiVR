@@ -10,14 +10,19 @@ use log::{debug, error, info, warn};
 use oyasumivr_shared::windows::is_elevated;
 use std::os::windows::ffi::OsStrExt;
 use std::process::Command;
-use std::{env, os::windows::process::CommandExt, path::PathBuf};
+use std::time::Duration;
+use std::{
+    env,
+    os::windows::process::CommandExt,
+    path::{Path, PathBuf},
+};
 use tauri_plugin_shell::{process::CommandEvent, Error, ShellExt};
 use tokio::fs::File;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::oneshot;
 use uuid::Uuid;
 use windows::core::{w, IUnknown, Interface, BSTR, PCWSTR};
-use windows::Win32::Foundation::E_FAIL;
+use windows::Win32::Foundation::{ERROR_SHARING_VIOLATION, E_FAIL};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoSetProxyBlanket, CLSCTX_INPROC_SERVER,
     COINIT_MULTITHREADED, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
@@ -30,6 +35,9 @@ use windows::Win32::System::Wmi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+
+/// How long a run automation waits for WMI before it starts the batch file directly.
+const WMI_START_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[tauri::command]
 #[specta::specta]
@@ -133,7 +141,8 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
     // Get the system temp directory
     let mut batch_path: PathBuf = env::temp_dir();
     // Generate a unique filename
-    let filename = format!("oyasumi_{}.bat", Uuid::new_v4());
+    let batch_id = Uuid::new_v4();
+    let filename = format!("oyasumi_{batch_id}.bat");
     batch_path.push(filename);
 
     info!("[Core] Creating batch file at: {}", batch_path.display());
@@ -179,22 +188,36 @@ pub async fn run_cmd_commands(commands: String) -> Result<(), String> {
 
     // run the batch file through WMI, falling back to a direct child process
     // cmd /C strips the first and last quote, so the outer pair keeps the quoted paths intact
-    // cmd rereads the batch between lines, so 9< holds it open against startup cleanup
-    let cmd_args = format!("/C \"\"{0}\" 9<\"{0}\"\"", batch_path.display());
-    let command_line = format!("cmd.exe {cmd_args}");
-    match tokio::task::spawn_blocking(move || create_process_through_wmi(&command_line)).await {
-        Ok(Ok(pid)) => {
+    // cmd rereads the batch between lines, so 9< holds it open against cleanup and renames
+    let cmd_args = |path: &Path| format!("/C \"\"{0}\" 9<\"{0}\"\"", path.display());
+    let command_line = format!("cmd.exe {}", cmd_args(&batch_path));
+    let wmi_start = tokio::task::spawn_blocking(move || create_process_through_wmi(&command_line));
+    match tokio::time::timeout(WMI_START_TIMEOUT, wmi_start).await {
+        Ok(Ok(Ok(pid))) => {
             debug!("[Core] Started cmd.exe through WMI with PID: {pid:?}");
             return Ok(());
         }
-        Ok(Err(e)) => {
-            warn!("[Core] Could not start cmd.exe through WMI, starting it directly: {e}")
-        }
-        Err(e) => warn!("[Core] Could not start cmd.exe through WMI, starting it directly: {e}"),
+        Ok(Ok(Err(e))) => warn!("[Core] Could not start cmd.exe through WMI: {e}"),
+        Ok(Err(e)) => warn!("[Core] Could not start cmd.exe through WMI: {e}"),
+        Err(_) => warn!("[Core] WMI did not start cmd.exe within {WMI_START_TIMEOUT:?}"),
     }
 
+    // move the batch file away, so a late WMI start finds nothing to run
+    let direct_path = batch_path.with_file_name(format!("oyasumi_{batch_id}_direct.bat"));
+    let batch_path = match tokio::fs::rename(&batch_path, &direct_path).await {
+        Ok(()) => direct_path,
+        Err(e) if e.raw_os_error() == Some(ERROR_SHARING_VIOLATION.0 as i32) => {
+            info!("[Core] WMI started the batch file after all, not starting it directly");
+            return Ok(());
+        }
+        Err(e) => {
+            warn!("[Core] Could not move the batch file before starting it directly: {e}");
+            batch_path
+        }
+    };
+
     let mut cmd_builder = Command::new("cmd");
-    cmd_builder.raw_arg(&cmd_args);
+    cmd_builder.raw_arg(cmd_args(&batch_path));
     // DETACHED_PROCESS would leave cmd without a console, and then it runs nothing at all
     cmd_builder.creation_flags(CREATE_NO_WINDOW);
 
