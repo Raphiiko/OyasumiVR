@@ -57,6 +57,7 @@ with [SemVer](https://semver.org/) prerelease suffixes:
   disconnected or turning off
 - Fixed Steam still showing OyasumiVR as running after you closed it, when a run automation had
   started a program that keeps running in the background, such as the adb server
+- Fixed Discord rich presence not showing when you use Discord PTB or Canary
 
 ### Security
 

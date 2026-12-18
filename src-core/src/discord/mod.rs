@@ -19,7 +19,7 @@ pub async fn init() {
     tokio::task::spawn(async {
         loop {
             {
-                let res = crate::utils::is_process_active("Discord.exe", false).await;
+                let res = is_discord_ipc_pipe_open();
                 let mut discord_active = DISCORD_ACTIVE.lock().await;
                 if *discord_active != res {
                     *discord_active = res;
@@ -34,6 +34,20 @@ pub async fn init() {
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
     });
+}
+
+/// Whether any Discord client (Stable, PTB, Canary) serves RPC, found by name in the pipe list.
+/// Opening a pipe to check it would take one of Discord's connection slots.
+fn is_discord_ipc_pipe_open() -> bool {
+    std::fs::read_dir(r"\\.\pipe\")
+        .map(|pipes| {
+            pipes.flatten().any(|pipe| {
+                pipe.file_name()
+                    .to_string_lossy()
+                    .starts_with("discord-ipc-")
+            })
+        })
+        .unwrap_or(false)
 }
 
 pub async fn on_discord_started() {
