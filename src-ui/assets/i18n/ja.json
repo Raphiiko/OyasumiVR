@@ -1662,6 +1662,7 @@
   "misc": {
     "GOGO_LOCO_LEGACY_PRESET_WARNING": "このプリセットは応急対応のため、複数の問題を抱えています。新しいGoGo Locoプリセットを使用できない場合にのみ、このプリセットを使用してください。また、まだ古いバージョンのGoGo Locoを使用している場合は、最新のGoGo Locoを使用し、更新することをお勧めします。",
     "GORONE_LEGACY_PRESET_WARNING": "このプリセットのv4.0以降ではすでに回転機能が含まれており、この機能は不要になりました。古いバージョンを使用している場合に限りこのプリセットを使用してください。",
+    "WEBVIEW2_CRASHING": "OyasumiVR のウィンドウが繰り返しクラッシュするため、OyasumiVR を終了します。\n\nRivaTuner Statistics Server など、オーバーレイを表示したり他のプログラムに割り込んだりするアプリが原因の可能性があります。そのようなアプリを終了するか、アプリの設定で OyasumiVR.exe と msedgewebview2.exe を対象から除外してから、OyasumiVR を再度起動してください。",
     "WEBVIEW2_MISSING": "OyasumiVR の起動には Microsoft Edge WebView2 が必要ですが、インストールされていません。\n\nインストール後、OyasumiVR を再度起動してください。ダウンロードページを開きますか？",
     "oneTimeFlagDialogs": {
       "OSC_SCRIPT_SIMPLE_EDITOR_VRCHAT_AUTOCOMPLETE_INFO": {

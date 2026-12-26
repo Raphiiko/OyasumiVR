@@ -110,6 +110,7 @@ fn recover(app: &AppHandle) {
     }
 
     error!("[Core] The webview failed {MAX_RESTARTS} times after a restart, giving up");
+    crate::i18n::use_saved_language(app);
     unsafe {
         MessageBoxW(
             None,
