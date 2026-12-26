@@ -392,10 +392,14 @@ fn configure_tauri_plugin_log() -> TauriPlugin<Wry> {
 
     #[cfg(debug_assertions)]
     {
+        // a dead webview fails every send, and forwarding that error would send again without end
+        let not_a_send_error =
+            |metadata: &log::Metadata| !metadata.target().starts_with("tauri_runtime_wry");
         builder = builder
-            .target(tauri_plugin_log::Target::new(
-                tauri_plugin_log::TargetKind::Webview,
-            ))
+            .target(
+                tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Webview)
+                    .filter(not_a_send_error),
+            )
             .level(LevelFilter::Debug);
     }
 
