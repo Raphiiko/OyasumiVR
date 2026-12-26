@@ -71,7 +71,17 @@ fn on_process_failed(
     warn!("[Core] WebView2 failure in window {label}: {failure} {module}");
 
     // WebView2 replaces its other processes by itself
-    if !ends_ui(kind, label) || RECOVERING.swap(true, Ordering::AcqRel) {
+    if !ends_ui(kind, label) {
+        return Ok(());
+    }
+
+    // Windows ends the browser process too when the user signs out
+    if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 {
+        info!("[Core] Windows is shutting down, so OyasumiVR does not restart");
+        return Ok(());
+    }
+
+    if RECOVERING.swap(true, Ordering::AcqRel) {
         return Ok(());
     }
     sentry::capture_message(
@@ -88,12 +98,6 @@ fn on_process_failed(
 fn recover(app: &AppHandle) {
     if let Some(client) = sentry::Hub::current().client() {
         client.flush(Some(Duration::from_secs(2)));
-    }
-
-    // Windows ends the browser process too when the user signs out
-    if unsafe { GetSystemMetrics(SM_SHUTTINGDOWN) } != 0 {
-        info!("[Core] Windows is shutting down, so OyasumiVR does not restart");
-        return;
     }
 
     let previous = std::env::var(RESTARTS_VAR).unwrap_or_default();
