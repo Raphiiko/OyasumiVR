@@ -31,6 +31,7 @@ mod telemetry;
 mod utils;
 mod vrc_log_parser;
 mod vrcx;
+mod webview_failure;
 
 pub use flavour::BUILD_FLAVOUR;
 pub use grpc::models as Models;
@@ -253,6 +254,7 @@ async fn main() {
             }
             for window in app.webview_windows().values() {
                 os::minimum_window_size::enforce(window);
+                webview_failure::watch(window);
             }
             let error_reporting_enabled = error_reporting_setting(app.handle());
             error_reporting::set_enabled(app.handle(), error_reporting_enabled);
