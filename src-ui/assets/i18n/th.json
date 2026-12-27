@@ -1513,6 +1513,7 @@
   "misc": {
     "GOGO_LOCO_LEGACY_PRESET_WARNING": "พรีเซ็ตนี้มีปัญหาหลายอย่างเนื่องจากเป็นการแก้ไขชั่วคราว ใช้พรีเซ็ตนี้เฉพาะเมื่อคุณไม่สามารถใช้พรีเซ็ต GoGo Loco ใหม่ได้ นอกจากนี้ หากคุณยังใช้ GoGo Loco เวอร์ชันเก่า แนะนำให้อัปเดตและใช้ GoGo Loco เวอร์ชันล่าสุด",
     "GORONE_LEGACY_PRESET_WARNING": "Prefab นี้ตั้งแต่เวอร์ชัน v4.0 ขึ้นไปมีฟังก์ชันการหมุนตัวอยู่แล้ว และใช้ร่วมกับพรีเซ็ตนี้ไม่ได้ พรีเซ็ตนี้ยังใช้ได้หาก Avatar ของคุณใช้ Prefab เวอร์ชันเก่า",
+    "WEBVIEW2_CRASHING": "หน้าต่างของ OyasumiVR ขัดข้องซ้ำ ๆ OyasumiVR จึงต้องปิดตัวลง\n\nแอปอื่นที่แสดงโอเวอร์เลย์หรือแทรกการทำงานในโปรแกรมอื่น เช่น RivaTuner Statistics Server อาจเป็นสาเหตุ โปรดปิดแอปเหล่านั้น หรือยกเว้น OyasumiVR.exe และ msedgewebview2.exe ในการตั้งค่าของแอป แล้วเปิด OyasumiVR อีกครั้ง",
     "WEBVIEW2_MISSING": "OyasumiVR ต้องใช้ Microsoft Edge WebView2 แต่ยังไม่ได้ติดตั้ง\n\nโปรดติดตั้งแล้วเปิด OyasumiVR อีกครั้ง เปิดหน้าดาวน์โหลดหรือไม่?",
     "oneTimeFlagDialogs": {
       "OSC_SCRIPT_SIMPLE_EDITOR_VRCHAT_AUTOCOMPLETE_INFO": {

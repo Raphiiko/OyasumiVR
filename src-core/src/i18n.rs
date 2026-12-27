@@ -3,6 +3,7 @@
 use serde_json::Value;
 use std::sync::{LazyLock, RwLock};
 use tauri::AppHandle;
+use tauri_plugin_store::StoreExt;
 
 /// Embedded, so English text is there even when no translation file can be read.
 const ENGLISH: &str = include_str!("../../src-ui/assets/i18n/en.json");
@@ -33,6 +34,18 @@ pub fn set_ui_language(app: AppHandle, language: String) {
     let mut translations = TRANSLATIONS.write().unwrap();
     translations.language = language;
     translations.active = active;
+}
+
+/// Applies the language saved in the settings, for text shown when the UI may never have loaded.
+pub fn use_saved_language(app: &AppHandle) {
+    let language = app
+        .store("settings.dat")
+        .ok()
+        .and_then(|store| store.get("APP_SETTINGS"))
+        .and_then(|settings| Some(settings.get("userLanguage")?.as_str()?.to_owned()));
+    if let Some(language) = language {
+        set_ui_language(app.clone(), language);
+    }
 }
 
 fn read_translations(app: &AppHandle, language: &str) -> Option<Vec<u8>> {

@@ -1662,6 +1662,7 @@
   "misc": {
     "GOGO_LOCO_LEGACY_PRESET_WARNING": "此预设使用的处理方法存在一些问题。请仅在无法使用较新的 GoGo Loco 预设时使用此预设。如果你的模型仍在使用旧版 GoGo Loco，建议将模型更新到最新的 GoGo Loco 版本。",
     "GORONE_LEGACY_PRESET_WARNING": "此预制件的 v4.0 及以上版本已包含转向功能，并与这个预设不兼容。如果你的模型使用了此预制件的旧版本，这个预设仍可用。",
+    "WEBVIEW2_CRASHING": "OyasumiVR 的窗口反复崩溃，因此 OyasumiVR 必须关闭。\n\n其他会添加悬浮层或挂钩到程序的应用（例如 RivaTuner Statistics Server）可能会导致此问题。请关闭这类应用，或在其设置中排除 OyasumiVR.exe 和 msedgewebview2.exe，然后重新启动 OyasumiVR。",
     "WEBVIEW2_MISSING": "OyasumiVR 需要 Microsoft Edge WebView2，但它未安装。\n\n请安装后重新启动 OyasumiVR。打开下载页面？",
     "oneTimeFlagDialogs": {
       "OSC_SCRIPT_SIMPLE_EDITOR_VRCHAT_AUTOCOMPLETE_INFO": {
