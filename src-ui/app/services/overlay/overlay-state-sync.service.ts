@@ -14,7 +14,7 @@ import {
 } from 'rxjs';
 import { isEqual } from 'lodash';
 import { UserStatus } from '../../models/vrchat';
-import { IPCService } from '../ipc.service';
+import { OverlayService } from './overlay.service';
 import { AutomationConfigService } from '../automation-config.service';
 import {
   MicrophoneActivityMode,
@@ -131,7 +131,7 @@ export class OverlayStateSyncService {
   constructor(
     private sleepService: SleepService,
     private vrchatService: VRChatService,
-    private ipcService: IPCService,
+    private overlay: OverlayService,
     private automationConfig: AutomationConfigService,
     private cctService: CCTControlService,
     private appSettings: AppSettingsService,
@@ -163,7 +163,8 @@ export class OverlayStateSyncService {
   private syncToSidecar_WhenStateChanges() {
     combineLatest([
       this.state.pipe(distinctUntilChanged((a, b) => isEqual(a, b))),
-      this.ipcService.overlaySidecarClient,
+      // an overlay reads debug translations once, on the first state that selects them
+      this.overlay.preparedClient,
     ])
       .pipe(filter(([, client]) => !!client))
       .subscribe(([state, client]) => {
