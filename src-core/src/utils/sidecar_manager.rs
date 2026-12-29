@@ -533,7 +533,7 @@ impl SidecarManager {
                             retries = 0;
                         }
                     }
-                    {
+                    let unexpected = {
                         // Held across the clearing, so a launch cannot start between the check and
                         // the last write and end up with its state wiped.
                         let _launching = manager.launching.lock().await;
@@ -547,13 +547,14 @@ impl SidecarManager {
                         *manager.grpc_web_port.lock().await = None;
                         *manager.active.lock().await = false;
                         *manager.started.lock().await = false;
-                    }
+                        // read under the lock, because a stop resets it
+                        !manager.expected_stop.swap(false, Ordering::Relaxed)
+                    };
                     info!(
                         "[Core] {} sidecar has stopped (pid={})",
                         manager.sidecar_id, pid
                     );
                     // sent outside the launch lock: a full channel would otherwise hold it
-                    let unexpected = !manager.expected_stop.swap(false, Ordering::Relaxed);
                     let _ = manager.on_stop_tx.send(unexpected).await;
                 }
                 if !manager.auto_restart {

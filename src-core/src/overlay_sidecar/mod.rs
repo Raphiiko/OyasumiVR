@@ -66,26 +66,35 @@ fn follow_steamvr() {
     tokio::spawn(async {
         let mut last_seen: Option<Instant> = None;
         loop {
-            if crate::utils::is_process_active("vrserver.exe", false).await {
-                last_seen = Some(Instant::now());
-            }
-            let needed = last_seen.is_some_and(|at| at.elapsed() < STEAMVR_RESTART_GRACE);
-
+            let running = crate::utils::is_process_active("vrserver.exe", false).await;
             if let Some(manager) = SIDECAR_MANAGER.lock().await.as_mut() {
-                match (needed, manager.is_launched().await) {
-                    (true, false) => {
-                        manager.start().await;
-                    }
-                    (false, true) => {
-                        info!("[Core] SteamVR is not running. Stopping the overlay sidecar...");
-                        manager.stop_and_stay_stopped().await;
-                    }
-                    _ => {}
-                }
+                match_steamvr(manager, running, &mut last_seen).await;
             }
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
     });
+}
+
+/// Starts or stops the sidecar if needed. `last_seen` is when SteamVR last ran.
+async fn match_steamvr(
+    manager: &mut SidecarManager,
+    steamvr_running: bool,
+    last_seen: &mut Option<Instant>,
+) {
+    if steamvr_running {
+        *last_seen = Some(Instant::now());
+    }
+    let needed = last_seen.is_some_and(|at| at.elapsed() < STEAMVR_RESTART_GRACE);
+    match (needed, manager.is_launched().await) {
+        (true, false) => {
+            manager.start().await;
+        }
+        (false, true) => {
+            info!("[Core] SteamVR is not running. Stopping the overlay sidecar...");
+            manager.stop_and_stay_stopped().await;
+        }
+        _ => {}
+    }
 }
 
 pub async fn set_error_reporting_enabled(enabled: bool) {
@@ -187,8 +196,47 @@ pub async fn set_microphone_active(active: bool, mode: MicrophoneActivityMode) {
 
 #[cfg(test)]
 mod tests {
-    use super::initial_args;
+    use super::{initial_args, match_steamvr};
     use crate::flavour::BuildFlavour;
+    use crate::utils::sidecar_manager::{SidecarLaunch, SidecarManager};
+    use std::time::Duration;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_sidecar_follows_steamvr_and_survives_a_short_restart() {
+        // a launch is only attempted once the core knows its own gRPC port
+        *crate::grpc::SERVER_PORT.lock().await = Some(1234);
+        let (tx, _rx) = tokio::sync::mpsc::channel(100);
+        let mut manager = SidecarManager::new(
+            "TEST".to_string(),
+            "resources/".to_string(),
+            "does-not-exist.exe".to_string(),
+            tx,
+            true,
+            vec![],
+            SidecarLaunch::Spawn,
+        );
+        let mut last_seen = None;
+
+        // seconds to wait, whether SteamVR runs then, whether the sidecar should
+        for (wait, running, expected) in [
+            (0, false, false),
+            (1, true, true),
+            (29, false, true),
+            (0, true, true),
+            (29, false, true),
+            (1, false, false),
+            (60, false, false),
+            (1, true, true),
+        ] {
+            tokio::time::advance(Duration::from_secs(wait)).await;
+            match_steamvr(&mut manager, running, &mut last_seen).await;
+            assert_eq!(
+                manager.is_launched().await,
+                expected,
+                "{wait} s later with SteamVR running: {running}"
+            );
+        }
+    }
 
     #[test]
     fn sidecar_command_line_prevents_cef_de_elevation() {

@@ -130,7 +130,7 @@ export class SettingsTranslationAndDataViewComponent {
       return;
     }
     // Set translations in overlay sidecar
-    this.overlay.setDebugTranslations(translations);
+    await this.overlay.setDebugTranslations(translations);
     // Set translations in main application
     this.translate.setTranslation(translations, 'DEBUG');
     // Switch language to DEBUG

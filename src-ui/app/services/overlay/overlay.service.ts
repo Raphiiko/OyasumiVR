@@ -1,16 +1,6 @@
 import { Injectable } from '@angular/core';
 import { IPCService } from '../ipc.service';
-import {
-  BehaviorSubject,
-  combineLatest,
-  filter,
-  firstValueFrom,
-  map,
-  pairwise,
-  switchMap,
-  take,
-  tap,
-} from 'rxjs';
+import { filter, firstValueFrom, map, pairwise, switchMap, take, tap } from 'rxjs';
 import { OpenVRInputService } from '../openvr-input.service';
 import {
   Empty,
@@ -31,7 +21,7 @@ import { VRChatService } from '../vrchat-api/vrchat.service';
 export class OverlayService {
   public readonly sidecarStarted = this.ipcService.overlaySidecarClient.pipe(map(Boolean));
   private appSettings: AppSettings = structuredClone(APP_SETTINGS_DEFAULT);
-  private debugTranslations = new BehaviorSubject<string | null>(null);
+  private debugTranslations?: string;
 
   constructor(
     private ipcService: IPCService,
@@ -76,11 +66,10 @@ export class OverlayService {
       )
       .subscribe();
     // Send loaded debug translations to every sidecar that starts
-    combineLatest([this.ipcService.overlaySidecarClient, this.debugTranslations]).subscribe(
-      ([client, translations]) => {
-        if (client && translations) client.setDebugTranslations({ translations });
-      }
-    );
+    this.ipcService.overlaySidecarClient.subscribe((client) => {
+      if (client && this.debugTranslations)
+        client.setDebugTranslations({ translations: this.debugTranslations });
+    });
     // Respond to VRChat process state changes
     this.vrchat.vrchatProcessActive.subscribe((active) => {
       // Close the overlay menu if it's open and VRChat is no longer active
@@ -126,8 +115,12 @@ export class OverlayService {
       });
   }
 
-  public setDebugTranslations(translations: object) {
-    this.debugTranslations.next(JSON.stringify(translations));
+  /** Resolves once a running sidecar has them. Overlays read them only on a switch to DEBUG. */
+  public async setDebugTranslations(translations: object) {
+    this.debugTranslations = JSON.stringify(translations);
+    await this.ipcService
+      .getOverlaySidecarClient()
+      ?.setDebugTranslations({ translations: this.debugTranslations });
   }
 
   private async startOrRestartSidecar(gpuAcceleration: boolean) {
