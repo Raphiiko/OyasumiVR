@@ -20,11 +20,9 @@ import { ModalService } from 'src-ui/app/services/modal.service';
 import { commands } from 'src-ui/app/bindings';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { EventLogService } from '../../../../services/event-log.service';
-import { IPCService } from '../../../../services/ipc.service';
-import { SetDebugTranslationsRequest } from '../../../../../../src-grpc-web-client/overlay-sidecar_pb';
+import { OverlayService } from '../../../../services/overlay/overlay.service';
 import { AppSettingsService } from '../../../../services/app-settings.service';
 import { FLAVOUR } from '../../../../../build';
-import { firstValueFrom } from 'rxjs';
 import { ToastService } from '../../../../services/toast.service';
 
 @Component({
@@ -57,7 +55,7 @@ export class SettingsTranslationAndDataViewComponent {
     private translate: TranslocoService,
     private modalService: ModalService,
     private eventLogService: EventLogService,
-    private ipcService: IPCService,
+    private overlay: OverlayService,
     private settingsService: AppSettingsService,
     private toasts: ToastService
   ) {}
@@ -132,12 +130,7 @@ export class SettingsTranslationAndDataViewComponent {
       return;
     }
     // Set translations in overlay sidecar
-    const client = await firstValueFrom(this.ipcService.overlaySidecarClient);
-    if (client) {
-      await client.setDebugTranslations({
-        translations: JSON.stringify(translations),
-      } as SetDebugTranslationsRequest);
-    }
+    await this.overlay.setDebugTranslations(translations);
     // Set translations in main application
     this.translate.setTranslation(translations, 'DEBUG');
     // Switch language to DEBUG

@@ -58,6 +58,10 @@ with [SemVer](https://semver.org/) prerelease suffixes:
 - Fixed Steam still showing OyasumiVR as running after you closed it, when a run automation had
   started a program that keeps running in the background, such as the adb server
 - Fixed Discord rich presence not showing when you use Discord PTB or Canary
+- Fixed the OyasumiVR window freezing or staying blank after its WebView2 process crashed.
+  OyasumiVR now restarts itself
+- Fixed the SteamVR overlay process running while SteamVR is closed, which used memory and slowly
+  leaked handles
 
 ### Security
 

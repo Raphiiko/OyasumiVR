@@ -117,6 +117,7 @@ pub struct SidecarManager {
     pub sidecar_child: Arc<Mutex<Option<std::process::Child>>>,
     /// The generation of the watcher that owns the slot, if any.
     pub watching: Arc<Mutex<Option<u64>>>,
+    /// Receives true when the sidecar failed to start or died, false when it was stopped on purpose.
     pub on_stop_tx: mpsc::Sender<bool>,
     pub expected_stop: Arc<AtomicBool>,
     pub auto_restart: bool,
@@ -205,19 +206,31 @@ impl SidecarManager {
         if watcher_is_current {
             self.restart_requested.notify_one();
         } else {
-            self._start_internal(false).await;
+            self._start_internal(None).await;
         }
     }
 
     /// On the scheduled task path a `Started` outcome means the task was asked to run. The
     /// sidecar reports in later, and only that says it exists.
     pub async fn start(&mut self) -> StartOutcome {
-        self._start_internal(false).await
+        self._start_internal(None).await
     }
 
-    async fn _start_internal(&mut self, relaunch: bool) -> StartOutcome {
+    /// Whether this sidecar has been launched and not stopped since, which stays true while a
+    /// crashed one waits to be relaunched.
+    pub async fn is_launched(&self) -> bool {
+        *self.watching.lock().await == Some(self.generation.load(Ordering::Relaxed))
+    }
+
+    /// A watcher relaunching its sidecar passes its own generation as `relaunch_of`.
+    async fn _start_internal(&mut self, relaunch_of: Option<u64>) -> StartOutcome {
         // held until the new process is stored, so start_or_restart cannot miss it
         let _launching = self.launching.lock().await;
+        let relaunch = relaunch_of.is_some();
+        // the sidecar was stopped or launched anew while its watcher waited to retry
+        if relaunch_of.is_some_and(|g| g != self.generation.load(Ordering::Relaxed)) {
+            return StartOutcome::Failed;
+        }
         let core_grpc_port_guard = crate::grpc::SERVER_PORT.lock().await;
         let core_grpc_port = match core_grpc_port_guard.as_ref() {
             Some(port) => *port,
@@ -302,7 +315,7 @@ impl SidecarManager {
                     e
                 );
                 *self.active.lock().await = false;
-                let _ = self.on_stop_tx.send(false).await;
+                let _ = self.on_stop_tx.send(true).await;
                 // a launch that never happened still needs a watcher, or it is never retried
                 if !relaunch {
                     self.ensure_watcher().await;
@@ -419,9 +432,13 @@ impl SidecarManager {
         // Cleared so a restart is not rejected for carrying a different pid than this one.
         *self.sidecar_pid.lock().await = None;
         *self.sidecar_child.lock().await = None;
+        *self.grpc_port.lock().await = None;
+        *self.grpc_web_port.lock().await = None;
         *self.active.lock().await = false;
         *self.started.lock().await = false;
         self.generation.fetch_add(1, Ordering::Relaxed);
+        // wakes a watcher that waits to retry, so it sees the new generation and exits
+        self.restart_requested.notify_waiters();
         // Consumed here: the watcher this fenced off never reaches the swap below.
         self.expected_stop.store(false, Ordering::Relaxed);
         drop(_launching);
@@ -516,7 +533,7 @@ impl SidecarManager {
                             retries = 0;
                         }
                     }
-                    {
+                    let unexpected = {
                         // Held across the clearing, so a launch cannot start between the check and
                         // the last write and end up with its state wiped.
                         let _launching = manager.launching.lock().await;
@@ -530,13 +547,14 @@ impl SidecarManager {
                         *manager.grpc_web_port.lock().await = None;
                         *manager.active.lock().await = false;
                         *manager.started.lock().await = false;
-                    }
+                        // read under the lock, because a stop resets it
+                        !manager.expected_stop.swap(false, Ordering::Relaxed)
+                    };
                     info!(
                         "[Core] {} sidecar has stopped (pid={})",
                         manager.sidecar_id, pid
                     );
                     // sent outside the launch lock: a full channel would otherwise hold it
-                    let unexpected = !manager.expected_stop.swap(false, Ordering::Relaxed);
                     let _ = manager.on_stop_tx.send(unexpected).await;
                 }
                 if !manager.auto_restart {
@@ -551,7 +569,10 @@ impl SidecarManager {
                         retries = 0;
                     }
                 }
-                manager._start_internal(true).await;
+                manager._start_internal(Some(generation)).await;
+                if manager.generation.load(Ordering::Relaxed) != generation {
+                    break;
+                }
             }
             // Only if this watcher still owns the slot. A later launch has its own watcher.
             let mut watching = manager.watching.lock().await;
@@ -620,6 +641,8 @@ mod tests {
         *manager.sidecar_pid.lock().await = Some(4321);
         *manager.active.lock().await = true;
         *manager.started.lock().await = true;
+        *manager.grpc_port.lock().await = Some(1);
+        *manager.grpc_web_port.lock().await = Some(2);
         let before = manager
             .generation
             .load(std::sync::atomic::Ordering::Relaxed);
@@ -630,6 +653,9 @@ mod tests {
         assert_eq!(*manager.sidecar_pid.lock().await, None);
         assert!(!*manager.active.lock().await);
         assert!(!*manager.started.lock().await);
+        // A UI that reloads asks for these to find out whether a sidecar is running.
+        assert_eq!(*manager.grpc_port.lock().await, None);
+        assert_eq!(*manager.grpc_web_port.lock().await, None);
         assert_eq!(
             manager
                 .generation
@@ -684,7 +710,7 @@ mod tests {
         let before = manager.generation.load(Ordering::Relaxed);
 
         // what watch_process does after the sidecar died
-        manager._start_internal(true).await;
+        manager._start_internal(Some(before)).await;
         assert_eq!(
             manager.generation.load(Ordering::Relaxed),
             before,
@@ -692,13 +718,13 @@ mod tests {
         );
 
         // a launch from outside does move it, so a stale watcher stops touching the state
-        manager._start_internal(false).await;
+        manager._start_internal(None).await;
         assert_eq!(manager.generation.load(Ordering::Relaxed), before + 1);
 
-        manager._start_internal(true).await;
+        manager._start_internal(Some(before + 1)).await;
         assert_eq!(manager.generation.load(Ordering::Relaxed), before + 1);
 
-        manager._start_internal(false).await;
+        manager._start_internal(None).await;
         assert_eq!(manager.generation.load(Ordering::Relaxed), before + 2);
     }
 
@@ -731,6 +757,39 @@ mod tests {
             !manager.expected_stop.load(Ordering::Relaxed),
             "the flag must not stay latched for the next crash to read"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn stopping_a_crashed_sidecar_cancels_its_pending_relaunch() {
+        *crate::grpc::SERVER_PORT.lock().await = Some(1234);
+        let (tx, mut rx) = tokio::sync::mpsc::channel(100);
+        let mut manager = super::SidecarManager::new(
+            "TEST".to_string(),
+            "resources/".to_string(),
+            "does-not-exist.exe".to_string(),
+            tx,
+            true,
+            vec![],
+            super::SidecarLaunch::Spawn,
+        );
+
+        // the exe does not exist, so the watcher keeps retrying
+        manager.start().await;
+        assert_eq!(rx.recv().await, Some(true));
+        assert_eq!(rx.recv().await, Some(true));
+        assert!(manager.is_launched().await);
+
+        manager.stop_and_stay_stopped().await;
+        assert!(!manager.is_launched().await);
+        assert_eq!(rx.recv().await, Some(false));
+
+        // longer than every retry interval together
+        tokio::time::sleep(std::time::Duration::from_secs(600)).await;
+        assert!(
+            rx.try_recv().is_err(),
+            "a stopped sidecar must not be launched again"
+        );
+        assert!(!manager.is_launched().await);
     }
 
     #[tokio::test]

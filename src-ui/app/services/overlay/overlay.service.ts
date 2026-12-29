@@ -7,6 +7,7 @@ import {
   OverlayMenuOpenRequest,
   OyasumiSidecarControllerRole,
 } from '../../../../src-grpc-web-client/overlay-sidecar_pb';
+import { OyasumiOverlaySidecarClient } from '../../../../src-grpc-web-client/overlay-sidecar_pb.client';
 import { info, warn } from '@tauri-apps/plugin-log';
 import { AppSettingsService } from '../app-settings.service';
 import { APP_SETTINGS_DEFAULT, AppSettings } from '../../models/settings';
@@ -20,7 +21,12 @@ import { VRChatService } from '../vrchat-api/vrchat.service';
 })
 export class OverlayService {
   public readonly sidecarStarted = this.ipcService.overlaySidecarClient.pipe(map(Boolean));
+  /** Uploads loaded debug translations to each new sidecar, and emits its client after that. */
+  public readonly preparedClient = this.ipcService.overlaySidecarClient.pipe(
+    switchMap((client) => this.prepareClient(client))
+  );
   private appSettings: AppSettings = structuredClone(APP_SETTINGS_DEFAULT);
+  private debugTranslations?: string;
 
   constructor(
     private ipcService: IPCService,
@@ -30,7 +36,7 @@ export class OverlayService {
   ) {}
 
   async init() {
-    // Start the sidecar on launch
+    // Let the sidecar run while SteamVR does
     this.appSettingsService.settings
       .pipe(
         take(1),
@@ -107,6 +113,25 @@ export class OverlayService {
           controllerRole,
         } as OverlayMenuOpenRequest);
       });
+  }
+
+  /** Resolves once a running sidecar has them. Overlays read them only on a switch to DEBUG. */
+  public async setDebugTranslations(translations: object) {
+    this.debugTranslations = JSON.stringify(translations);
+    await this.ipcService
+      .getOverlaySidecarClient()
+      ?.setDebugTranslations({ translations: this.debugTranslations });
+  }
+
+  private async prepareClient(client?: OyasumiOverlaySidecarClient) {
+    if (client && this.debugTranslations) {
+      try {
+        await client.setDebugTranslations({ translations: this.debugTranslations });
+      } catch (e) {
+        warn(`[Overlay] Could not send the debug translations to the overlay sidecar: ${e}`);
+      }
+    }
+    return client;
   }
 
   private async startOrRestartSidecar(gpuAcceleration: boolean) {

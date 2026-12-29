@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Serilog;
 using Valve.VR;
@@ -122,6 +123,13 @@ public class OvrManager
             {
               if (_active) Shutdown();
               if (DateTime.UtcNow.CompareTo(nextInit) <= 0) continue;
+
+              // OpenVR.Init leaks handles each time it fails, and it always fails without vrserver.exe
+              if (!IsSteamVrRunning())
+              {
+                nextInit = DateTime.UtcNow.AddSeconds(5);
+                continue;
+              }
 
               var err = EVRInitError.None;
               _system = OpenVR.Init(ref err, EVRApplicationType.VRApplication_Background);
@@ -261,6 +269,13 @@ public class OvrManager
     }
   }
 
+
+  private static bool IsSteamVrRunning()
+  {
+    var processes = Process.GetProcessesByName("vrserver");
+    foreach (var process in processes) process.Dispose();
+    return processes.Length > 0;
+  }
 
   private void Shutdown()
   {
