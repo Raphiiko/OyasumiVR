@@ -2,14 +2,7 @@ import { SUPPORT_DISCORD_URL } from 'src-ui/app/globals';
 import { inject } from '@angular/core';
 import { MessageMonitor } from './message-monitor';
 import { AppSettingsService } from '../../app-settings.service';
-import {
-  BehaviorSubject,
-  combineLatest,
-  debounceTime,
-  distinctUntilChanged,
-  map,
-  skip,
-} from 'rxjs';
+import { BehaviorSubject, combineLatest, distinctUntilChanged, map, skip } from 'rxjs';
 import { isEqual } from 'lodash';
 import { ExternalLinkService } from '../../external-link.service';
 import { DebugReportService } from '../../debug-report.service';
@@ -32,18 +25,16 @@ export class OverlaySidecarMessageMonitor extends MessageMonitor {
       clearTimeout(this.healthyTimeout);
       this.healthyTimeout = setTimeout(() => this.failedStarts.next(0), HEALTHY_AFTER_MS);
     });
-    await events.overlaySidecarStoppedEvent.listen(() => {
+    await events.overlaySidecarStoppedEvent.listen(({ payload: unexpected }) => {
       clearTimeout(this.healthyTimeout);
-      this.failedStarts.next(this.failedStarts.value + 1);
+      if (unexpected) this.failedStarts.next(this.failedStarts.value + 1);
     });
-    // changing this setting restarts the sidecar on purpose, so don't count that as a failure
+    // failures under the previous setting say nothing about the new one
     this.appSettings.settings
       .pipe(
         map((settings) => settings.overlayGpuAcceleration),
         distinctUntilChanged(),
-        skip(1),
-        // the restart it triggers reports its stop first, so reset after that arrives
-        debounceTime(3000)
+        skip(1)
       )
       .subscribe(() => this.failedStarts.next(0));
 

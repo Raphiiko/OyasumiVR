@@ -80,6 +80,7 @@ export const commands = {
 	elevatedFeaturesDisable: () => __TAURI_INVOKE<DisableResult>("elevated_features_disable"),
 	elevatedSidecarGetGrpcWebPort: () => __TAURI_INVOKE<number | null>("elevated_sidecar_get_grpc_web_port"),
 	elevatedSidecarGetGrpcPort: () => __TAURI_INVOKE<number | null>("elevated_sidecar_get_grpc_port"),
+	/**  Lets the sidecar run whenever SteamVR does, and restarts one that is already running. */
 	startOverlaySidecar: (gpuAcceleration: boolean) => __TAURI_INVOKE<void>("start_overlay_sidecar", { gpuAcceleration }),
 	overlaySidecarGetGrpcWebPort: () => __TAURI_INVOKE<number | null>("overlay_sidecar_get_grpc_web_port"),
 	overlaySidecarGetGrpcPort: () => __TAURI_INVOKE<number | null>("overlay_sidecar_get_grpc_port"),
@@ -709,7 +710,8 @@ export type Output = {
 /**  Carries the sidecar's gRPC-web port. */
 export type OverlaySidecarStartedEvent = number;
 
-export type OverlaySidecarStoppedEvent = null;
+/**  Whether the sidecar failed to start or died, rather than being stopped on purpose. */
+export type OverlaySidecarStoppedEvent = boolean;
 
 export type OvrAnalogGainUpdateEvent = number;
 

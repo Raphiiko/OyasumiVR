@@ -1,6 +1,16 @@
 import { Injectable } from '@angular/core';
 import { IPCService } from '../ipc.service';
-import { filter, firstValueFrom, map, pairwise, switchMap, take, tap } from 'rxjs';
+import {
+  BehaviorSubject,
+  combineLatest,
+  filter,
+  firstValueFrom,
+  map,
+  pairwise,
+  switchMap,
+  take,
+  tap,
+} from 'rxjs';
 import { OpenVRInputService } from '../openvr-input.service';
 import {
   Empty,
@@ -21,6 +31,7 @@ import { VRChatService } from '../vrchat-api/vrchat.service';
 export class OverlayService {
   public readonly sidecarStarted = this.ipcService.overlaySidecarClient.pipe(map(Boolean));
   private appSettings: AppSettings = structuredClone(APP_SETTINGS_DEFAULT);
+  private debugTranslations = new BehaviorSubject<string | null>(null);
 
   constructor(
     private ipcService: IPCService,
@@ -30,7 +41,7 @@ export class OverlayService {
   ) {}
 
   async init() {
-    // Start the sidecar on launch
+    // Let the sidecar run while SteamVR does
     this.appSettingsService.settings
       .pipe(
         take(1),
@@ -64,6 +75,12 @@ export class OverlayService {
         })
       )
       .subscribe();
+    // Send loaded debug translations to every sidecar that starts
+    combineLatest([this.ipcService.overlaySidecarClient, this.debugTranslations]).subscribe(
+      ([client, translations]) => {
+        if (client && translations) client.setDebugTranslations({ translations });
+      }
+    );
     // Respond to VRChat process state changes
     this.vrchat.vrchatProcessActive.subscribe((active) => {
       // Close the overlay menu if it's open and VRChat is no longer active
@@ -107,6 +124,10 @@ export class OverlayService {
           controllerRole,
         } as OverlayMenuOpenRequest);
       });
+  }
+
+  public setDebugTranslations(translations: object) {
+    this.debugTranslations.next(JSON.stringify(translations));
   }
 
   private async startOrRestartSidecar(gpuAcceleration: boolean) {

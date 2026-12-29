@@ -9,19 +9,24 @@ use std::time::Duration;
 
 static DEV_SIDECAR_WATCHER_RUNNING: AtomicBool = AtomicBool::new(false);
 
+/// Lets the sidecar run whenever SteamVR does, and restarts one that is already running.
 #[tauri::command]
 #[specta::specta]
 pub async fn start_overlay_sidecar(gpu_acceleration: bool) {
     crate::openvr::DASHBOARD_GPU_ACCELERATION.store(gpu_acceleration, Ordering::Release);
     match crate::utils::cli_sidecar_overlay_mode().await {
-        // In release mode, start the sidecar like normal
+        // in release mode the sidecar follows SteamVR
         OverlaySidecarMode::Release => {
             let mut sidecar_manager_guard = super::SIDECAR_MANAGER.lock().await;
             let sidecar_manager = sidecar_manager_guard.as_mut().unwrap();
             sidecar_manager
                 .set_arg("--disable-gpu-acceleration", !gpu_acceleration, true)
                 .await;
-            sidecar_manager.start_or_restart().await;
+            if sidecar_manager.is_launched().await {
+                sidecar_manager.start_or_restart().await;
+            }
+            drop(sidecar_manager_guard);
+            super::follow_steamvr();
         }
         // in development mode the sidecar is started manually, so wait for it to appear
         OverlaySidecarMode::Dev => {

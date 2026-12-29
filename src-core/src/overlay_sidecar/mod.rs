@@ -9,7 +9,7 @@ use crate::{
     Models::oyasumi_core::OverlaySidecarStartArgs,
 };
 use events::{OverlaySidecarStartedEvent, OverlaySidecarStoppedEvent};
-use log::warn;
+use log::{info, warn};
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -17,13 +17,17 @@ use std::{
     },
     time::Duration,
 };
-use tokio::sync::Mutex;
+use tokio::{sync::Mutex, time::Instant};
 use tonic::transport::Channel;
 
 pub static SIDECAR_GRPC_CLIENT: LazyLock<Mutex<Option<OyasumiOverlaySidecarClient<Channel>>>> =
     LazyLock::new(Default::default);
 static SIDECAR_MANAGER: LazyLock<Mutex<Option<SidecarManager>>> = LazyLock::new(Default::default);
 static ERROR_REPORTING_ENABLED: AtomicBool = AtomicBool::new(false);
+static FOLLOWING_STEAMVR: AtomicBool = AtomicBool::new(false);
+/// Keeps the sidecar running while SteamVR restarts.
+const STEAMVR_RESTART_GRACE: Duration = Duration::from_secs(30);
+
 fn initial_args(flavour: &crate::flavour::BuildFlavour) -> Vec<String> {
     // Chromium checks auto-de-elevation before CEF callbacks, so this must be on the command line
     let mut args = vec!["--do-not-de-elevate".to_string()];
@@ -46,9 +50,40 @@ pub async fn init() {
     ));
     // Listen for sidecar stop signals
     tokio::spawn(async move {
-        while rx.recv().await.is_some() {
+        while let Some(unexpected) = rx.recv().await {
             *SIDECAR_GRPC_CLIENT.lock().await = None;
-            send_event(OverlaySidecarStoppedEvent).await;
+            send_event(OverlaySidecarStoppedEvent(unexpected)).await;
+        }
+    });
+}
+
+/// Starts the sidecar when SteamVR starts, and stops it once SteamVR is gone. Later calls do
+/// nothing.
+fn follow_steamvr() {
+    if FOLLOWING_STEAMVR.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    tokio::spawn(async {
+        let mut last_seen: Option<Instant> = None;
+        loop {
+            if crate::utils::is_process_active("vrserver.exe", false).await {
+                last_seen = Some(Instant::now());
+            }
+            let needed = last_seen.is_some_and(|at| at.elapsed() < STEAMVR_RESTART_GRACE);
+
+            if let Some(manager) = SIDECAR_MANAGER.lock().await.as_mut() {
+                match (needed, manager.is_launched().await) {
+                    (true, false) => {
+                        manager.start().await;
+                    }
+                    (false, true) => {
+                        info!("[Core] SteamVR is not running. Stopping the overlay sidecar...");
+                        manager.stop_and_stay_stopped().await;
+                    }
+                    _ => {}
+                }
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
         }
     });
 }
@@ -90,7 +125,9 @@ pub async fn set_error_reporting_enabled(enabled: bool) {
     }
     warn!("[Core] Failed to update overlay sidecar error reporting consent; restarting it");
     if let Some(manager) = SIDECAR_MANAGER.lock().await.as_mut() {
-        manager.start_or_restart().await;
+        if manager.is_launched().await {
+            manager.start_or_restart().await;
+        }
     }
 }
 
