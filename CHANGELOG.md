@@ -63,6 +63,8 @@ with [SemVer](https://semver.org/) prerelease suffixes:
   OyasumiVR now restarts itself
 - Fixed the SteamVR overlay process running while SteamVR is closed, which used memory and slowly
   leaked handles
+- Fixed OyasumiVR saving another backup of your settings and event log on almost every launch without
+  ever deleting old ones. Existing surplus backups are now cleaned up on the next launch
 
 ### Security
 
