@@ -32,6 +32,15 @@ over SSH while the report was built: its releases, the OyasumiVR version that in
 service state, and its service log of the past 7 days. When the headset did not answer, the file
 holds one line that says why.
 
+Beta versions add `memory-watch/handles.jsonl` and `handles.previous.jsonl`, which hold older
+samples. Each line is a sample of every OyasumiVR process, taken at launch and every five minutes
+after: `unixSeconds`, `version`, and per process its `pid`, `created` time, `parent`, `name`, `kind`
+(the job of a Chromium process, such as `gpu-process`), `private` bytes, total `handles`, and `types`
+with the count per Windows object type. To find a handle leak, compare samples with the same `pid`
+and `created`, because Windows reuses a `pid`. Start from the second sample of a process: the first
+can fall in the middle of its startup. A new `created` for `oyasumivr.exe` means the app restarted.
+An overlay sidecar in the list means SteamVR was running, or had closed less than a minute before.
+
 The user picks whether SteamVR and VRChat logs go in: SteamVR logs are on by default, VRChat logs
 off. Both cover the past 5 days, newest first, until the zip would pass the 25 MB upload limit.
 SteamVR's runtime logs (`vrserver`, `vrcompositor`, `vrmonitor`, `vrstartup`) go before its other

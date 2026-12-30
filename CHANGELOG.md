@@ -38,6 +38,7 @@ with [SemVer](https://semver.org/) prerelease suffixes:
 - Replaced the language grid in General settings with a searchable language picker
 - Replaced the brightness modes help dialog with an interactive demo
 - Error messages now offer uploading a debug report instead of pointing to the log folder
+- Debug reports from beta versions now include how many handles each OyasumiVR process has open
 - Simplified the collapsed release rows in Settings > Updates
 
 ### Fixed

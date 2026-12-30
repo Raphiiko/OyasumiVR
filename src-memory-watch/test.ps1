@@ -90,7 +90,14 @@ try {
     $watcher.Refresh()
     $idleCpuSeconds = $watcher.TotalProcessorTime.TotalSeconds - $cpuBefore
     if ($watcher.HasExited) { throw 'Watcher exited during normal sampling.' }
-    if (@(Get-ChildItem $data -File | Where-Object Length -gt 0).Count -ne 0) { throw 'Normal sampling wrote data to disk.' }
+    if (@(Get-ChildItem $data -File | Where-Object { $_.Length -gt 0 -and $_.Name -ne 'handles.jsonl' }).Count -ne 0) { throw 'Normal sampling wrote unexpected data to disk.' }
+    $handleSamples = @(Get-Content (Join-Path $data 'handles.jsonl') | ForEach-Object { $_ | ConvertFrom-Json })
+    if ($handleSamples.Count -ne 1) { throw 'Expected one handle sample at startup.' }
+    foreach ($id in $fixtureIds) {
+        $sample = $handleSamples[0].processes | Where-Object pid -eq $id
+        if ($sample.created -ne (Get-Process -Id $id).StartTime.ToFileTimeUtc()) { throw "Wrong creation time for fixture process $id." }
+        if (-not $sample.handles -or -not $sample.types.Event) { throw "No handle counts for fixture process $id." }
+    }
     if (Test-Path (Join-Path $data 'incident')) { throw 'Normal startup created an incident.' }
 
     $extra = Get-Process -Id $PID
@@ -134,7 +141,7 @@ try {
 
     $watcher.Refresh()
     $summary = [ordered]@{
-        quietStartup = 'no setup marker, no prompt and no history writes'
+        quietStartup = 'no setup marker, no prompt, one handle sample and no memory history'
         startupContention = 'waited for the previous watcher lock'
         idleCpuSecondsOverSixSeconds = $idleCpuSeconds
         tree = 'root, child and grandchild found'

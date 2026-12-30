@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod handles;
 mod native;
 
 use serde::Serialize;
@@ -276,6 +277,7 @@ fn watch(root: Identity, version: &str, logs: &Path, directory: &Path) -> io::Re
     let mut tracked = HashSet::from([root]);
     let mut trigger = Trigger::default();
     let mut history = History::default();
+    let mut handle_log = handles::HandleLog::default();
     let mut captured = incident.exists();
     let retained = captured.then(Instant::now);
     let mut notification = None;
@@ -321,6 +323,7 @@ fn watch(root: Identity, version: &str, logs: &Path, directory: &Path) -> io::Re
                         native::measure(process);
                     }
                     history.record(&processes, None);
+                    let _ = handle_log.record(directory, version, &processes, Instant::now());
                     // capture the first sustained threshold breach
                     if !captured {
                         if let Some(id) = trigger.check(&processes, Instant::now()) {
