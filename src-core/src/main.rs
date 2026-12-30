@@ -672,6 +672,7 @@ fn specta_builder() -> tauri_specta::Builder<Wry> {
             store_safety::commands::store_safety_create_checkpoint,
             store_safety::commands::store_safety_list_checkpoints,
             store_safety::commands::store_safety_read_checkpoint,
+            store_safety::commands::store_safety_prune_checkpoints,
             store_safety::commands::store_safety_quarantine_store,
             store_safety::commands::store_safety_replace_store,
             grpc::commands::get_core_grpc_port,

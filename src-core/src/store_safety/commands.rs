@@ -95,6 +95,16 @@ pub async fn store_safety_read_checkpoint(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn store_safety_prune_checkpoints(
+    app_handle: AppHandle,
+    store_name: String,
+) -> Result<u32, String> {
+    let base = base_dir(&app_data_dir(&app_handle)?);
+    super::prune_checkpoints(&base, &store_name)
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn store_safety_quarantine_store(
     app_handle: AppHandle,
     store_name: String,

@@ -136,6 +136,7 @@ export const commands = {
 	storeSafetyCreateCheckpoint: (storeName: string, contents: string, reason: string, appVersion: string, schemaVersions: { [key in string]: number }) => typedError<CheckpointMetadata_Serialize, string>(__TAURI_INVOKE("store_safety_create_checkpoint", { storeName, contents, reason, appVersion, schemaVersions })),
 	storeSafetyListCheckpoints: (storeName: string) => typedError<CheckpointMetadata_Serialize[], string>(__TAURI_INVOKE("store_safety_list_checkpoints", { storeName })),
 	storeSafetyReadCheckpoint: (storeName: string, checkpointId: string) => typedError<string, string>(__TAURI_INVOKE("store_safety_read_checkpoint", { storeName, checkpointId })),
+	storeSafetyPruneCheckpoints: (storeName: string) => typedError<number, string>(__TAURI_INVOKE("store_safety_prune_checkpoints", { storeName })),
 	storeSafetyQuarantineStore: (storeName: string, storeFileName: string) => typedError<string | null, string>(__TAURI_INVOKE("store_safety_quarantine_store", { storeName, storeFileName })),
 	storeSafetyReplaceStore: (storeFileName: string, contents: string) => typedError<null, string>(__TAURI_INVOKE("store_safety_replace_store", { storeFileName, contents })),
 	getCoreGrpcPort: () => __TAURI_INVOKE<number | null>("get_core_grpc_port"),
