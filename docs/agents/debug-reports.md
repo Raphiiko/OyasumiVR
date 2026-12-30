@@ -34,12 +34,12 @@ holds one line that says why.
 
 Beta versions add `memory-watch/handles.jsonl` and `handles.previous.jsonl`, which hold older
 samples. Each line is a sample of every OyasumiVR process, taken at launch and every five minutes
-after: `unixSeconds`, `version`, and per process its `pid`, `parent`, `name`, `kind` (the job of a
-Chromium process, such as `gpu-process`), `private` bytes, total `handles`, and `types` with the
-count per Windows object type. To find a handle leak, compare samples of the same `pid`,
-from its second sample on: the first can fall in the middle of its startup. A new `oyasumivr.exe`
-pid means the app restarted. An overlay sidecar in the list means SteamVR was running, or had closed
-less than a minute before.
+after: `unixSeconds`, `version`, and per process its `pid`, `created` time, `parent`, `name`, `kind`
+(the job of a Chromium process, such as `gpu-process`), `private` bytes, total `handles`, and `types`
+with the count per Windows object type. To find a handle leak, compare samples with the same `pid`
+and `created`, because Windows reuses a `pid`. Start from the second sample of a process: the first
+can fall in the middle of its startup. A new `created` for `oyasumivr.exe` means the app restarted.
+An overlay sidecar in the list means SteamVR was running, or had closed less than a minute before.
 
 The user picks whether SteamVR and VRChat logs go in: SteamVR logs are on by default, VRChat logs
 off. Both cover the past 5 days, newest first, until the zip would pass the 25 MB upload limit.

@@ -95,6 +95,7 @@ try {
     if ($handleSamples.Count -ne 1) { throw 'Expected one handle sample at startup.' }
     foreach ($id in $fixtureIds) {
         $sample = $handleSamples[0].processes | Where-Object pid -eq $id
+        if ($sample.created -ne (Get-Process -Id $id).StartTime.ToFileTimeUtc()) { throw "Wrong creation time for fixture process $id." }
         if (-not $sample.handles -or -not $sample.types.Event) { throw "No handle counts for fixture process $id." }
     }
     if (Test-Path (Join-Path $data 'incident')) { throw 'Normal startup created an incident.' }

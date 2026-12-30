@@ -1,4 +1,4 @@
-use crate::{native, Process};
+use crate::{native, Identity, Process};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -14,7 +14,8 @@ const FILE_LIMIT: u64 = 2 * 1024 * 1024;
 
 #[derive(Serialize)]
 struct Sample<'a> {
-    pid: u32,
+    #[serde(flatten)]
+    id: Identity,
     parent: u32,
     name: &'a str,
     /// What a Chromium child process does, such as `gpu-process`.
@@ -74,7 +75,7 @@ impl HandleLog {
             types
         });
         Sample {
-            pid: process.id.pid,
+            id: process.id,
             parent: process.parent,
             name: &process.name,
             kind: native::command_line(process.id)
