@@ -167,6 +167,9 @@ export async function applyStoreMigration(
   if (decision.hadCandidates) await ports.notifyFallback(spec.storeName);
 }
 
+/** The core rejects a checkpoint with a version outside u32, and that stops startup. */
+const MAX_RECORDED_VERSION = 0xffffffff;
+
 /** The version of every versioned key in a store, including keys that this release does not know. */
 export function schemaVersionVector(
   parsed: Record<string, unknown> | null
@@ -174,12 +177,10 @@ export function schemaVersionVector(
   const versions: Record<string, number> = {};
   if (!parsed) return versions;
   for (const [key, value] of Object.entries(parsed)) {
-    if (
-      typeof value === 'object' &&
-      value !== null &&
-      Number.isInteger((value as Versioned).version)
-    )
-      versions[key] = (value as Versioned).version;
+    if (typeof value !== 'object' || value === null) continue;
+    const { version } = value as Versioned;
+    if (Number.isInteger(version) && version >= 0 && version <= MAX_RECORDED_VERSION)
+      versions[key] = version;
   }
   return versions;
 }

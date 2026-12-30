@@ -105,6 +105,23 @@ describe('MigrationCoordinatorService', () => {
     ]);
   });
 
+  it('keeps every checkpoint when the store cannot be replaced', async () => {
+    mocks.files['event_log.dat'] = eventLog(EVENT_LOG_VERSION + 1);
+    mocks.commands.storeSafetyListCheckpoints.mockResolvedValue(
+      mocks.ok([{ id: 'compatible', createdAtMillis: 1, contentFileExists: true }])
+    );
+    mocks.commands.storeSafetyReadCheckpoint.mockResolvedValue(
+      mocks.ok(eventLog(EVENT_LOG_VERSION))
+    );
+    mocks.commands.storeSafetyReplaceStore.mockResolvedValueOnce({
+      status: 'error',
+      error: 'locked',
+    } as never);
+
+    await expect(run()).rejects.toBe('locked');
+    expect(mocks.calls).toEqual(['prune settings', 'save event_log']);
+  });
+
   it('keeps every checkpoint when no candidate is viable', async () => {
     mocks.files['event_log.dat'] = eventLog(EVENT_LOG_VERSION + 1);
 

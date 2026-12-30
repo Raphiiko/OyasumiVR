@@ -203,6 +203,18 @@ test('records the version of every versioned key, including keys without a migra
   );
 });
 
+test('leaves out versions that the core cannot store as u32', () => {
+  assert.deepEqual(
+    schemaVersionVector({
+      NEGATIVE: { version: -1 },
+      LOWEST: { version: 0 },
+      HIGHEST: { version: 4294967295 },
+      TOO_HIGH: { version: 4294967296 },
+    }),
+    { LOWEST: 0, HIGHEST: 4294967295 }
+  );
+});
+
 test('skips a broken newest checkpoint for an older compatible checkpoint', async () => {
   const decision = await decideStoreMigration(
     [
