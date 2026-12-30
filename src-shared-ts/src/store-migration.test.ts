@@ -138,7 +138,7 @@ test('checkpoints future live bytes before restoring a compatible checkpoint', a
   if (decision.action !== 'install') return;
   assert.equal(decision.selectedId, 'release');
   assert.equal(decision.checkpointLive, true);
-  assert.equal(decision.checkpointReason, 'store-recovery');
+  assert.equal(decision.checkpointReason, 'store-rollback');
 });
 
 test('requests no candidate after the first viable one', async () => {
@@ -158,8 +158,8 @@ test('requests no candidate after the first viable one', async () => {
 });
 
 it.each([
-  { live: 'from a newer release', version: 2, value: 1, backup: true, reason: 'store-recovery' },
-  { live: 'from a newer release', version: 2, value: 1, backup: false, reason: 'store-recovery' },
+  { live: 'from a newer release', version: 2, value: 1, backup: true, reason: 'store-rollback' },
+  { live: 'from a newer release', version: 2, value: 1, backup: false, reason: 'store-rollback' },
   { live: 'that fails to migrate', version: 1, value: null, backup: true, reason: 'invalid-store' },
   {
     live: 'that fails to migrate',

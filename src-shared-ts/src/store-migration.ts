@@ -25,9 +25,9 @@ export interface CandidateReport {
   reason?: string;
 }
 
-/** 'store-recovery' saves data that another release may load, 'invalid-store' data that failed to migrate. */
+/** 'store-rollback' saves data that another release may load, 'invalid-store' data that failed to migrate. */
 export type StoreCheckpointReason =
-  'schema-migration' | 'normalization' | 'store-recovery' | 'invalid-store';
+  'schema-migration' | 'normalization' | 'store-rollback' | 'invalid-store';
 
 export type StoreMigrationDecision =
   | { action: 'keep-live'; reports: CandidateReport[] }
@@ -98,7 +98,7 @@ export async function decideStoreMigration(
   const reports = evaluations.map((evaluation) => evaluation.report);
   const live = evaluations.find((e) => e.report.kind === 'live');
   // pruning keeps each reason apart, so invalid data never displaces data that can be restored
-  const recoveryReason = live?.invalid ? 'invalid-store' : 'store-recovery';
+  const recoveryReason = live?.invalid ? 'invalid-store' : 'store-rollback';
   if (!selected) {
     if (live && !live.readable) return { action: 'defer', reports };
     return {

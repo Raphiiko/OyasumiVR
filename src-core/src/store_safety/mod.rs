@@ -19,6 +19,9 @@ const MAX_NAME_LENGTH: usize = 128;
 /// How many restorable checkpoints pruning keeps per schema version vector and reason.
 const KEPT_CHECKPOINTS: usize = 2;
 
+/// Stored checkpoints with this reason mix usable and broken stores, so pruning keeps them all.
+const UNPRUNED_REASON: &str = "store-recovery";
+
 /// Checkpoint metadata, serialized camelCase for the frontend.
 #[derive(Serialize, Deserialize, Clone, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -392,7 +395,10 @@ pub fn prune_checkpoints(base: &Path, store_name: &str) -> Result<u32, String> {
 
     // unreadable checkpoints do not count toward the ones to keep
     let mut superseded: Vec<&CheckpointMetadata> = Vec::new();
-    for group in groups.into_values().filter(|g| g.len() > KEPT_CHECKPOINTS) {
+    for ((_, reason), group) in groups {
+        if reason == UNPRUNED_REASON || group.len() <= KEPT_CHECKPOINTS {
+            continue;
+        }
         let mut restorable = 0;
         for checkpoint in group {
             if restorable == KEPT_CHECKPOINTS {
@@ -734,7 +740,7 @@ mod tests {
     }
 
     #[test]
-    fn pruning_keeps_the_newest_two_checkpoints_of_each_schema_and_reason() {
+    fn pruning_keeps_every_store_recovery_and_the_newest_two_of_other_reasons_per_schema() {
         let (base, _) = setup();
         let save = |step: u32, reason: &str, version: u32| {
             checkpoint(
@@ -745,7 +751,7 @@ mod tests {
             )
         };
         let old_schema = save(1, "normalization", 1);
-        let recovery = save(2, "store-recovery", 2);
+        let recoveries: [_; 3] = std::array::from_fn(|i| save(20 + i as u32, "store-recovery", 2));
         let migration = save(3, "schema-migration", 2);
         let superseded: Vec<_> = (4..8).map(|step| save(step, "normalization", 2)).collect();
         let kept = [save(8, "normalization", 2), save(9, "normalization", 2)];
@@ -755,12 +761,13 @@ mod tests {
 
         assert_eq!(prune_checkpoints(base.path(), "settings").unwrap(), 4);
 
-        let expected = [&kept[1], &kept[0], &migration, &recovery, &old_schema];
-        assert_eq!(
-            listed_ids(base.path()),
-            expected.map(|m| m.id.clone()).to_vec()
-        );
-        let mut expected_content = expected.map(|m| m.content_file.clone()).to_vec();
+        let mut expected = vec![&kept[1], &kept[0], &migration];
+        expected.extend(recoveries.iter().rev());
+        expected.push(&old_schema);
+        let expected_ids: Vec<_> = expected.iter().map(|m| m.id.clone()).collect();
+        assert_eq!(listed_ids(base.path()), expected_ids);
+        let mut expected_content: Vec<_> =
+            expected.iter().map(|m| m.content_file.clone()).collect();
         expected_content.sort();
         assert_eq!(dir_entries(&content_dir), expected_content);
         assert_eq!(prune_checkpoints(base.path(), "settings").unwrap(), 0);
