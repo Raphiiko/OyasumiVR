@@ -15,8 +15,6 @@ import {
 import { getVersion } from '../utils/app-utils';
 import { serializeStoreContents, StoreProtector } from '../utils/store-protector';
 
-export type { CheckpointMetadata as StoreCheckpoint } from 'src-ui/app/bindings';
-
 export interface LiveStoreRead {
   exists: boolean;
   contents: string | null;
@@ -102,6 +100,11 @@ export class StoreSnapshotService {
 
   public async readCheckpoint(storeName: string, checkpointId: string): Promise<string> {
     return unwrapCommand(await commands.storeSafetyReadCheckpoint(storeName, checkpointId));
+  }
+
+  /** Deletes superseded checkpoints and returns how many it deleted. */
+  public async pruneCheckpoints(storeName: string): Promise<number> {
+    return unwrapCommand(await commands.storeSafetyPruneCheckpoints(storeName));
   }
 
   public async quarantineStore(storeName: string): Promise<string | null> {

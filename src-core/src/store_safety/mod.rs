@@ -1,13 +1,23 @@
 pub mod commands;
 
-use std::{collections::BTreeMap, fs, path::Path, path::PathBuf, time::UNIX_EPOCH};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fs,
+    path::Path,
+    path::PathBuf,
+    time::UNIX_EPOCH,
+};
 
 use chrono::{SecondsFormat, Utc};
+use log::warn;
 use serde::{Deserialize, Serialize};
 
 pub const CHECKPOINT_FORMAT_VERSION: u32 = 1;
 
 const MAX_NAME_LENGTH: usize = 128;
+
+/// How many restorable checkpoints pruning keeps per schema version vector and reason.
+const KEPT_CHECKPOINTS: usize = 2;
 
 /// Checkpoint metadata, serialized camelCase for the frontend.
 #[derive(Serialize, Deserialize, Clone, Debug, specta::Type)]
@@ -237,7 +247,7 @@ pub fn restore_snapshot(base: &Path, store_name: &str, live_path: &Path) -> Resu
     Ok(true)
 }
 
-/// Create an immutable checkpoint; identical content returns the existing one.
+/// Create an immutable checkpoint; content identical to the newest one returns that one.
 pub fn create_checkpoint(
     base: &Path,
     store_name: &str,
@@ -254,7 +264,8 @@ pub fn create_checkpoint(
     }
     let checksum = checksum(contents.as_bytes());
     let existing = list_checkpoints(base, store_name)?;
-    if let Some(metadata) = existing.iter().find(|metadata| {
+    // an older match keeps its age, so returning it would rank this content below newer checkpoints
+    if let Some(metadata) = existing.first().filter(|metadata| {
         metadata.content_checksum == checksum
             && read_checkpoint(base, store_name, &metadata.id).as_deref() == Ok(contents)
     }) {
@@ -359,6 +370,94 @@ pub fn read_checkpoint(
     }
     String::from_utf8(content)
         .map_err(|_| format!("Checkpoint '{checkpoint_id}' is not valid UTF-8"))
+}
+
+/// Delete superseded checkpoints and return how many. Every schema version vector keeps its newest
+/// restorable checkpoints per reason, so a rollback to any schema still finds the newest match.
+pub fn prune_checkpoints(base: &Path, store_name: &str) -> Result<u32, String> {
+    let checkpoints = list_checkpoints(base, store_name)?;
+
+    // group by schema and reason, newest first
+    let mut groups: BTreeMap<_, Vec<&CheckpointMetadata>> = BTreeMap::new();
+    for checkpoint in &checkpoints {
+        groups
+            .entry((&checkpoint.schema_versions, &checkpoint.reason))
+            .or_default()
+            .push(checkpoint);
+    }
+
+    // a checkpoint that fails to read stays, but never takes the place of a restorable one
+    let mut superseded: Vec<&CheckpointMetadata> = Vec::new();
+    for group in groups.into_values().filter(|g| g.len() > KEPT_CHECKPOINTS) {
+        let mut restorable = 0;
+        for checkpoint in group {
+            if restorable == KEPT_CHECKPOINTS {
+                superseded.push(checkpoint);
+            } else if read_checkpoint(base, store_name, &checkpoint.id).is_ok() {
+                restorable += 1;
+            }
+        }
+    }
+    if superseded.is_empty() {
+        return Ok(0);
+    }
+
+    let superseded_ids: HashSet<&str> = superseded.iter().map(|m| m.id.as_str()).collect();
+    let remaining = read_metadata_text(base, store_name, &superseded_ids)?;
+    let mut pruned = 0;
+    for checkpoint in superseded {
+        let content_is_shared = remaining.contains(&checkpoint.content_file);
+        match delete_checkpoint(base, store_name, checkpoint, content_is_shared) {
+            Ok(()) => pruned += 1,
+            Err(e) => warn!(
+                "[StoreSafety] Failed to prune checkpoint '{}': {e}",
+                checkpoint.id
+            ),
+        }
+    }
+    Ok(pruned)
+}
+
+/// The raw text of every metadata file except the given ones, including files with a format this
+/// build cannot parse. Fails when any file cannot be read.
+fn read_metadata_text(
+    base: &Path,
+    store_name: &str,
+    except_ids: &HashSet<&str>,
+) -> Result<String, String> {
+    let read_text = || -> std::io::Result<String> {
+        let mut text = String::new();
+        for entry in fs::read_dir(checkpoint_dir(base, store_name))? {
+            let path = entry?.path();
+            let is_excepted = path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .is_some_and(|stem| except_ids.contains(stem));
+            if is_excepted || path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            text.push_str(&String::from_utf8_lossy(&fs::read(&path)?));
+        }
+        Ok(text)
+    };
+    read_text().map_err(|e| format!("Failed to read checkpoints of store '{store_name}': {e}"))
+}
+
+fn delete_checkpoint(
+    base: &Path,
+    store_name: &str,
+    checkpoint: &CheckpointMetadata,
+    keep_content: bool,
+) -> std::io::Result<()> {
+    // content goes first: its metadata lets the next prune finish an interrupted one
+    if !keep_content {
+        let content_path = checkpoint_content_dir(base, store_name).join(&checkpoint.content_file);
+        match fs::remove_file(content_path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+    }
+    fs::remove_file(checkpoint_dir(base, store_name).join(format!("{}.json", checkpoint.id)))
 }
 
 /// Move unusable live store bytes aside; None when there is no live file.
@@ -581,6 +680,118 @@ mod tests {
             read_checkpoint(base.path(), "settings", &replacement.id).unwrap(),
             contents
         );
+    }
+
+    fn checkpoint(base: &Path, contents: &str, reason: &str, version: u32) -> CheckpointMetadata {
+        let schema_versions = BTreeMap::from([("CONFIG".to_string(), version)]);
+        create_checkpoint(base, "settings", contents, reason, "1.0.0", schema_versions).unwrap()
+    }
+
+    fn listed_ids(base: &Path) -> Vec<String> {
+        list_checkpoints(base, "settings")
+            .unwrap()
+            .into_iter()
+            .map(|m| m.id)
+            .collect()
+    }
+
+    #[test]
+    fn content_saved_again_after_other_content_becomes_the_newest_checkpoint() {
+        let (base, _) = setup();
+        let first = checkpoint(base.path(), r#"{"v":"x"}"#, "schema-migration", 1);
+        let other = checkpoint(base.path(), r#"{"v":"y"}"#, "schema-migration", 1);
+        let again = checkpoint(base.path(), r#"{"v":"x"}"#, "schema-migration", 1);
+        assert_eq!(
+            listed_ids(base.path()),
+            vec![again.id.clone(), other.id, first.id]
+        );
+        assert_eq!(
+            read_checkpoint(base.path(), "settings", &again.id).unwrap(),
+            r#"{"v":"x"}"#
+        );
+    }
+
+    #[test]
+    fn pruning_keeps_the_newest_two_checkpoints_of_each_schema_and_reason() {
+        let (base, _) = setup();
+        let save = |step: u32, reason: &str, version: u32| {
+            checkpoint(
+                base.path(),
+                &format!(r#"{{"step":{step}}}"#),
+                reason,
+                version,
+            )
+        };
+        let old_schema = save(1, "normalization", 1);
+        let recovery = save(2, "store-recovery", 2);
+        let migration = save(3, "schema-migration", 2);
+        let superseded: Vec<_> = (4..8).map(|step| save(step, "normalization", 2)).collect();
+        let kept = [save(8, "normalization", 2), save(9, "normalization", 2)];
+        // an earlier prune stopped between the content and the metadata
+        let content_dir = checkpoint_content_dir(base.path(), "settings");
+        fs::remove_file(content_dir.join(&superseded[0].content_file)).unwrap();
+
+        assert_eq!(prune_checkpoints(base.path(), "settings").unwrap(), 4);
+
+        let expected = [&kept[1], &kept[0], &migration, &recovery, &old_schema];
+        assert_eq!(
+            listed_ids(base.path()),
+            expected.map(|m| m.id.clone()).to_vec()
+        );
+        let mut expected_content = expected.map(|m| m.content_file.clone()).to_vec();
+        expected_content.sort();
+        assert_eq!(dir_entries(&content_dir), expected_content);
+        assert_eq!(prune_checkpoints(base.path(), "settings").unwrap(), 0);
+    }
+
+    #[test]
+    fn pruning_keeps_content_that_another_checkpoint_still_references() {
+        let (base, _) = setup();
+        let shared = checkpoint(base.path(), r#"{"v":"shared"}"#, "normalization", 1);
+        let foreign = checkpoint(base.path(), r#"{"v":"foreign"}"#, "normalization", 1);
+        for step in 0..2 {
+            let contents = format!(r#"{{"step":{step}}}"#);
+            checkpoint(base.path(), &contents, "normalization", 1);
+        }
+        let resaved = checkpoint(base.path(), r#"{"v":"shared"}"#, "store-recovery", 1);
+        // metadata in a format this build cannot parse
+        let newer_format = format!(
+            r#"{{"formatVersion":2,"files":["{}"]}}"#,
+            foreign.content_file
+        );
+        let dir = checkpoint_dir(base.path(), "settings");
+        fs::write(dir.join("newer.json"), newer_format).unwrap();
+
+        assert_eq!(prune_checkpoints(base.path(), "settings").unwrap(), 2);
+
+        assert!(!listed_ids(base.path()).contains(&shared.id));
+        assert_eq!(
+            read_checkpoint(base.path(), "settings", &resaved.id).unwrap(),
+            r#"{"v":"shared"}"#
+        );
+        assert!(checkpoint_content_dir(base.path(), "settings")
+            .join(&foreign.content_file)
+            .is_file());
+    }
+
+    #[test]
+    fn pruning_does_not_count_checkpoints_that_cannot_be_restored() {
+        let (base, _) = setup();
+        let saved: Vec<_> = (0..5)
+            .map(|step| {
+                let contents = format!(r#"{{"step":{step}}}"#);
+                checkpoint(base.path(), &contents, "normalization", 1)
+            })
+            .collect();
+        let content_dir = checkpoint_content_dir(base.path(), "settings");
+        fs::write(content_dir.join(&saved[4].content_file), "corrupt").unwrap();
+        fs::remove_file(content_dir.join(&saved[3].content_file)).unwrap();
+
+        assert_eq!(prune_checkpoints(base.path(), "settings").unwrap(), 1);
+
+        for restorable in &saved[1..3] {
+            assert!(read_checkpoint(base.path(), "settings", &restorable.id).is_ok());
+        }
     }
 
     #[test]

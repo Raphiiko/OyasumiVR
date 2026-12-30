@@ -1,3 +1,4 @@
+import { isEqual } from 'lodash';
 import { runMigrations } from './migration-runner';
 import type { MigrationDefinition, MigrationResult, Versioned } from './migration-runner';
 
@@ -65,45 +66,46 @@ export interface LiveStoreState {
 
 interface CandidateEvaluation {
   report: CandidateReport;
+  readable: boolean;
   parsed: Record<string, unknown> | null;
   migrated: Record<string, unknown> | null;
   resolved: Record<string, unknown>;
   migratedAnyKey: boolean;
 }
 
+/** Takes candidates in order of preference and requests no more of them after the first viable one. */
 export async function decideStoreMigration(
-  candidates: StoreCandidate[],
+  candidates: Iterable<StoreCandidate> | AsyncIterable<StoreCandidate>,
   spec: StoreMigrationSpec
 ): Promise<StoreMigrationDecision> {
   const evaluations: CandidateEvaluation[] = [];
-  for (const candidate of candidates) {
-    evaluations.push(await evaluateCandidate(candidate, spec));
+  let selected: CandidateEvaluation | undefined;
+  for await (const candidate of candidates) {
+    const evaluation = await evaluateCandidate(candidate, spec);
+    evaluations.push(evaluation);
+    if (evaluation.report.viable) {
+      selected = evaluation;
+      break;
+    }
   }
   const reports = evaluations.map((evaluation) => evaluation.report);
-  const selected = evaluations.find((evaluation) => evaluation.report.viable);
   if (!selected) {
     const live = evaluations.find((e) => e.report.kind === 'live');
-    if (
-      live &&
-      live.parsed === null &&
-      candidates.find((candidate) => candidate.kind === 'live')?.contents === null
-    ) {
-      return { action: 'defer', reports };
-    }
+    if (live && !live.readable) return { action: 'defer', reports };
     return {
       action: 'install-defaults',
       contents: recoveredContents(evaluations, spec),
-      hadCandidates: candidates.length > 0,
+      hadCandidates: evaluations.length > 0,
       reports,
     };
   }
   if (selected.report.kind === 'live') {
-    if (JSON.stringify(selected.parsed) === JSON.stringify(selected.migrated)) {
-      return { action: 'keep-live', reports };
-    }
+    const contents = JSON.stringify(selected.migrated);
+    // key order varies between saves, and only the serialized form drops undefined values
+    if (isEqual(selected.parsed, JSON.parse(contents))) return { action: 'keep-live', reports };
     return {
       action: 'install',
-      contents: JSON.stringify(selected.migrated),
+      contents,
       selectedId: selected.report.id,
       checkpointLive: true,
       quarantineLive: false,
@@ -189,6 +191,7 @@ async function evaluateCandidate(
     parsed: Record<string, unknown> | null
   ): CandidateEvaluation => ({
     report: { ...report, reason },
+    readable: candidate.contents !== null,
     parsed,
     migrated: null,
     resolved: {},
@@ -232,6 +235,7 @@ async function evaluateCandidate(
   if (failures.length > 0) {
     return {
       report: { ...report, reason: failures.join('; ') },
+      readable: true,
       parsed,
       migrated: null,
       resolved,
@@ -240,6 +244,7 @@ async function evaluateCandidate(
   }
   return {
     report: { ...report, viable: true, atTarget: !migratedAnyKey },
+    readable: true,
     parsed,
     migrated,
     resolved,

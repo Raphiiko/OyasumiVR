@@ -36,6 +36,38 @@ test('keeps a current live store unchanged', async () => {
   assert.equal(decision.action, 'keep-live');
 });
 
+test('keeps a live store whose nested keys are only ordered differently than the defaults', async () => {
+  const definition = migration(2);
+  definition.normalizeCurrentVersion = (data) => {
+    const { version, nested, list } = data as Versioned & Record<string, any>;
+    return { version, nested: { a: nested.a, b: nested.b }, list, unset: undefined } as Versioned;
+  };
+  const decision = await decideStoreMigration(
+    [
+      candidate('live', 'live', {
+        CONFIG: { list: [{ y: 1, x: 2 }], nested: { b: 2, a: 1 }, version: 2 },
+      }),
+    ],
+    spec(definition)
+  );
+  assert.equal(decision.action, 'keep-live');
+});
+
+it.each([
+  { difference: 'a missing default', normalize: (data: any) => ({ ...data, added: true }) },
+  { difference: 'a changed list order', normalize: (data: any) => ({ ...data, list: [2, 1] }) },
+])('checkpoints and installs a normalization with $difference', async ({ normalize }) => {
+  const definition = migration(2);
+  definition.normalizeCurrentVersion = normalize;
+  const live = { CONFIG: { version: 2, list: [1, 2] } };
+  const decision = await decideStoreMigration([candidate('live', 'live', live)], spec(definition));
+  assert.equal(decision.action, 'install');
+  if (decision.action !== 'install') return;
+  assert.equal(decision.checkpointLive, true);
+  assert.equal(decision.checkpointReason, 'normalization');
+  assert.deepEqual(JSON.parse(decision.contents), { CONFIG: normalize(live.CONFIG) });
+});
+
 test('keep-live performs no filesystem or UI action', async () => {
   const migrationSpec = spec();
   const decision = await decideStoreMigration(
@@ -103,6 +135,22 @@ test('checkpoints future live bytes before restoring a compatible checkpoint', a
   assert.equal(decision.selectedId, 'release');
   assert.equal(decision.checkpointLive, true);
   assert.equal(decision.checkpointReason, 'store-recovery');
+});
+
+test('requests no candidate after the first viable one', async () => {
+  const requested: string[] = [];
+  async function* candidates() {
+    for (const [id, version] of [
+      ['future', 3],
+      ['viable', 2],
+      ['older', 2],
+    ] as const) {
+      requested.push(id);
+      yield candidate(id, 'checkpoint', { CONFIG: { version } });
+    }
+  }
+  await decideStoreMigration(candidates(), spec());
+  assert.deepEqual(requested, ['future', 'viable']);
 });
 
 test('skips a broken newest checkpoint for an older compatible checkpoint', async () => {

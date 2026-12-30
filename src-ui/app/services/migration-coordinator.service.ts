@@ -11,12 +11,18 @@ import type {
 } from 'src-shared-ts/src/store-migration';
 import { STORE_MIGRATIONS } from '../migrations/store-migrations';
 import { StoreSnapshotService } from './store-snapshot.service';
-import type { StoreCheckpoint } from './store-snapshot.service';
+import type { LiveStoreRead } from './store-snapshot.service';
 
 const STORE_FALLBACK_LABELS: Record<string, string> = {
   settings: 'settings',
   event_log: 'event log',
 };
+
+interface StoreBackup {
+  candidate: Omit<StoreCandidate, 'contents'>;
+  createdAtMillis: number;
+  read: () => Promise<string | null>;
+}
 
 /** Migrates stores before services read them, restoring compatible candidates when needed. */
 @Injectable({
@@ -35,8 +41,8 @@ export class MigrationCoordinatorService {
   }
 
   private async runStore(spec: StoreMigrationSpec): Promise<void> {
-    const candidates = await this.gatherCandidates(spec.storeName);
-    const decision = await decideStoreMigration(candidates, spec);
+    const live = await this.storeSnapshotService.readLiveStore(spec.storeName);
+    const decision = await decideStoreMigration(this.candidates(spec.storeName, live), spec);
     for (const report of decision.reports) {
       if (report.viable) {
         info(
@@ -74,83 +80,92 @@ export class MigrationCoordinatorService {
         }
         break;
     }
-    await applyStoreMigration(decision, this.liveState(candidates), spec, this.createPorts());
+    await applyStoreMigration(decision, this.liveState(live), spec, this.createPorts());
+    // without a viable store, the old checkpoints may be the only good data left
+    if (decision.action === 'keep-live' || decision.action === 'install')
+      await this.pruneCheckpoints(spec.storeName);
   }
 
-  private async gatherCandidates(storeName: string): Promise<StoreCandidate[]> {
-    const candidates: StoreCandidate[] = [];
-    const backups: Array<{ candidate: StoreCandidate; createdAtMillis: number }> = [];
-    const live = await this.storeSnapshotService.readLiveStore(storeName);
-    if (live.exists) candidates.push({ id: 'live', kind: 'live', contents: live.contents });
+  private async pruneCheckpoints(storeName: string): Promise<void> {
+    try {
+      const pruned = await this.storeSnapshotService.pruneCheckpoints(storeName);
+      if (pruned > 0)
+        info(`[MigrationCoordinator] ${storeName}: pruned ${pruned} superseded checkpoints`);
+    } catch (e) {
+      warn(`[MigrationCoordinator] ${storeName}: checkpoints could not be pruned (${e})`);
+    }
+  }
+
+  /** Yields the live store, then the backups newest first, each read only when it is requested. */
+  private async *candidates(
+    storeName: string,
+    live: LiveStoreRead
+  ): AsyncGenerator<StoreCandidate> {
+    if (live.exists) yield { id: 'live', kind: 'live', contents: live.contents };
+    for (const { candidate, read } of await this.listBackups(storeName)) {
+      let contents: string | null = null;
+      try {
+        contents = await read();
+      } catch (e) {
+        warn(`[MigrationCoordinator] ${storeName}: skipping backup '${candidate.id}' (${e})`);
+      }
+      yield { ...candidate, contents };
+    }
+  }
+
+  private async listBackups(storeName: string): Promise<StoreBackup[]> {
+    const backups: StoreBackup[] = [];
+
+    // the rolling snapshot
     try {
       const snapshot = await this.storeSnapshotService.readSnapshot(storeName);
       if (snapshot !== null)
         backups.push({
-          candidate: { id: 'snapshot', kind: 'snapshot', contents: snapshot.contents },
+          candidate: { id: 'snapshot', kind: 'snapshot' },
           createdAtMillis: snapshot.modifiedAtMillis,
+          read: async () => snapshot.contents,
         });
     } catch (e) {
       warn(`[MigrationCoordinator] ${storeName}: rolling snapshot could not be read (${e})`);
       backups.push({
-        candidate: { id: 'snapshot', kind: 'snapshot', contents: null },
+        candidate: { id: 'snapshot', kind: 'snapshot' },
         createdAtMillis: 0,
+        read: async () => null,
       });
     }
-    let checkpoints: StoreCheckpoint[];
+
+    // the checkpoints
     try {
-      checkpoints = await this.storeSnapshotService.listCheckpoints(storeName);
+      for (const checkpoint of await this.storeSnapshotService.listCheckpoints(storeName)) {
+        backups.push({
+          candidate: { id: checkpoint.id, kind: 'checkpoint' },
+          createdAtMillis: checkpoint.createdAtMillis,
+          read: async () =>
+            checkpoint.contentFileExists
+              ? this.storeSnapshotService.readCheckpoint(storeName, checkpoint.id)
+              : null,
+        });
+      }
     } catch (e) {
       warn(`[MigrationCoordinator] ${storeName}: checkpoints could not be listed (${e})`);
       backups.push({
-        candidate: { id: 'checkpoints', kind: 'checkpoint', contents: null },
+        candidate: { id: 'checkpoints', kind: 'checkpoint' },
         createdAtMillis: 0,
+        read: async () => null,
       });
-      candidates.push(...this.sortBackups(backups));
-      return candidates;
     }
-    for (const checkpoint of checkpoints) {
-      if (!checkpoint.contentFileExists) {
-        backups.push({
-          candidate: { id: checkpoint.id, kind: 'checkpoint', contents: null },
-          createdAtMillis: checkpoint.createdAtMillis,
-        });
-        continue;
-      }
-      try {
-        const contents = await this.storeSnapshotService.readCheckpoint(storeName, checkpoint.id);
-        backups.push({
-          candidate: { id: checkpoint.id, kind: 'checkpoint', contents },
-          createdAtMillis: checkpoint.createdAtMillis,
-        });
-      } catch (e) {
-        warn(`[MigrationCoordinator] ${storeName}: skipping checkpoint '${checkpoint.id}' (${e})`);
-        backups.push({
-          candidate: { id: checkpoint.id, kind: 'checkpoint', contents: null },
-          createdAtMillis: checkpoint.createdAtMillis,
-        });
-      }
-    }
-    candidates.push(...this.sortBackups(backups));
-    return candidates;
+
+    // newest first, a checkpoint before a snapshot of the same age
+    return backups.sort(
+      (a, b) =>
+        b.createdAtMillis - a.createdAtMillis ||
+        Number(b.candidate.kind === 'checkpoint') - Number(a.candidate.kind === 'checkpoint')
+    );
   }
 
-  private sortBackups(
-    backups: Array<{ candidate: StoreCandidate; createdAtMillis: number }>
-  ): StoreCandidate[] {
-    return backups
-      .sort(
-        (a, b) =>
-          b.createdAtMillis - a.createdAtMillis ||
-          Number(b.candidate.kind === 'checkpoint') - Number(a.candidate.kind === 'checkpoint')
-      )
-      .map(({ candidate }) => candidate);
-  }
-
-  private liveState(candidates: StoreCandidate[]): LiveStoreState {
-    const live = candidates.find((candidate) => candidate.kind === 'live');
-    if (!live) return { exists: false, parsesAsObject: false, contents: null, parsed: null };
+  private liveState(live: LiveStoreRead): LiveStoreState {
     if (live.contents === null)
-      return { exists: true, parsesAsObject: false, contents: null, parsed: null };
+      return { exists: live.exists, parsesAsObject: false, contents: null, parsed: null };
     try {
       const parsed: unknown = JSON.parse(live.contents);
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
