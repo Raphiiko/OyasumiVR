@@ -1,6 +1,6 @@
 use crate::{Identity, Process, GIB};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fs::{File, OpenOptions},
     io,
     mem::size_of,
@@ -8,6 +8,10 @@ use std::{
     path::Path,
     ptr::null_mut,
     time::{Duration, Instant},
+};
+use windows_sys::Wdk::{
+    Foundation::NtQueryObject,
+    System::Threading::{NtQueryInformationProcess, ProcessCommandLineInformation},
 };
 use windows_sys::Win32::{
     Foundation::*,
@@ -157,6 +161,119 @@ pub fn measure(process: &mut Process) {
     if let Err(error) = result {
         process.error = Some(error.to_string());
     }
+}
+
+/// Opens the process that `id` names, never a later one that reuses its PID.
+fn open_exact(id: Identity, access: u32) -> io::Result<Handle> {
+    let handle = open(id.pid, access)?;
+    if created(&handle)? != id.created {
+        return Err(io::Error::other("process identity changed"));
+    }
+    Ok(handle)
+}
+
+pub fn handle_count(id: Identity) -> io::Result<u32> {
+    let handle = open_exact(id, PROCESS_QUERY_LIMITED_INFORMATION)?;
+    let mut count = 0;
+    if unsafe { GetProcessHandleCount(handle.0, &mut count) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(count)
+}
+
+/// Runs an NT query with a growing buffer. The buffer is `u64` for the alignment the results need.
+fn query(mut call: impl FnMut(*mut std::ffi::c_void, u32) -> NTSTATUS) -> io::Result<Vec<u64>> {
+    let mut buffer = vec![0u64; 8 * 1024];
+    loop {
+        let status = call(buffer.as_mut_ptr().cast(), (buffer.len() * 8) as u32);
+        match status {
+            STATUS_SUCCESS => return Ok(buffer),
+            STATUS_INFO_LENGTH_MISMATCH | STATUS_BUFFER_OVERFLOW | STATUS_BUFFER_TOO_SMALL
+                if buffer.len() < 4 * 1024 * 1024 =>
+            {
+                buffer = vec![0; buffer.len() * 2];
+            }
+            _ => return Err(io::Error::other(format!("NT status {status:#x}"))),
+        }
+    }
+}
+
+/// Reads a `UNICODE_STRING` whose text lies inside `buffer`, with the address where its text ends.
+fn unicode_string(buffer: &[u64], offset: usize) -> Option<(String, usize)> {
+    let bytes = buffer.as_ptr_range();
+    let header = buffer.get(offset / 8..offset / 8 + 2)?;
+    let (length, capacity) = (header[0] as u16 as usize, (header[0] >> 16) as u16 as usize);
+    let start = (header[1] as usize).checked_sub(bytes.start as usize)?;
+    let end = start + capacity.max(length);
+    if start % 2 != 0 || end > buffer.len() * 8 {
+        return None;
+    }
+    let text = unsafe {
+        std::slice::from_raw_parts(
+            bytes.start.cast::<u8>().add(start).cast::<u16>(),
+            length / 2,
+        )
+    };
+    Some((String::from_utf16_lossy(text), end))
+}
+
+pub fn command_line(id: Identity) -> io::Result<String> {
+    let handle = open_exact(id, PROCESS_QUERY_LIMITED_INFORMATION)?;
+    let buffer = query(|data, size| unsafe {
+        NtQueryInformationProcess(
+            handle.0,
+            ProcessCommandLineInformation,
+            data,
+            size,
+            null_mut(),
+        )
+    })?;
+    unicode_string(&buffer, 0)
+        .map(|(text, _)| text)
+        .ok_or_else(|| io::Error::other("unexpected command line layout"))
+}
+
+/// Counts the open handles of a process by object type index.
+pub fn handle_types(id: Identity) -> io::Result<BTreeMap<u32, u32>> {
+    const PROCESS_HANDLE_INFORMATION: i32 = 51;
+    // the handle count and a reserved field come first, then five fields of 8 bytes per handle
+    const HEADER: usize = 2;
+    const ENTRY: usize = 5;
+    let handle = open_exact(id, PROCESS_QUERY_INFORMATION)?;
+    let buffer = query(|data, size| unsafe {
+        NtQueryInformationProcess(handle.0, PROCESS_HANDLE_INFORMATION, data, size, null_mut())
+    })?;
+    let mut counts = BTreeMap::new();
+    for entry in buffer[HEADER..]
+        .chunks_exact(ENTRY)
+        .take(buffer[0] as usize)
+    {
+        // the fourth field holds the granted access and, in its upper half, the type index
+        *counts.entry((entry[3] >> 32) as u32).or_default() += 1;
+    }
+    Ok(counts)
+}
+
+/// The names of the kernel object types by type index. The indexes differ between Windows builds.
+pub fn object_type_names() -> io::Result<BTreeMap<u32, String>> {
+    const OBJECT_TYPES_INFORMATION: i32 = 3;
+    const TYPE_INDEX_OFFSET: usize = 0x5A;
+    let buffer = query(|data, size| unsafe {
+        NtQueryObject(null_mut(), OBJECT_TYPES_INFORMATION, data, size, null_mut())
+    })?;
+    let mut names = BTreeMap::new();
+    let mut offset = 8;
+    for _ in 0..buffer[0] as u32 {
+        let (name, end) = unicode_string(&buffer, offset)
+            .ok_or_else(|| io::Error::other("unexpected object type layout"))?;
+        let Some(field) = buffer.get((offset + TYPE_INDEX_OFFSET) / 8) else {
+            break;
+        };
+        let index = field.to_le_bytes()[(offset + TYPE_INDEX_OFFSET) % 8];
+        names.insert(index as u32, name);
+        offset = end.next_multiple_of(8);
+    }
+    Ok(names)
 }
 
 pub fn free_space(directory: &Path) -> io::Result<u64> {

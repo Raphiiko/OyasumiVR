@@ -28,6 +28,14 @@ or deletion until it exits.
 Move the `incident` folder elsewhere before restarting OyasumiVR to arm another
 capture. No action is needed before the first capture.
 
+## Handle counts
+
+`handles.jsonl` holds one line for each five-minute sample, across launches. At
+2 MiB it becomes `handles.previous.jsonl` and a new file starts. A debug report
+from Settings > Troubleshooting includes both, so a slow handle leak shows which
+process grows, how fast, and with which type of handle. An elevated process has
+a total without types.
+
 ## Collection
 
 - Sample every two seconds using Windows process snapshots and memory counters.
@@ -39,7 +47,10 @@ capture. No action is needed before the first capture.
   Its scheduled-task launch can place it outside the root's process tree.
 - Exclude the watchdog and its dump/notification children from the thresholds.
 - Record private committed bytes, resident bytes, process names, parent PIDs,
-  creation times and measurement errors. Do not collect command lines.
+  creation times and measurement errors.
+- Every five minutes, record the open handle count of each process and its
+  counts by object type. The command line is read only for the job of a Chromium
+  child process, such as `gpu-process`, and is never stored.
 - Trigger after one process has at least 3 GiB of private committed memory for
   15 seconds, or the measured processes together have at least 6 GiB for 15
   seconds. A trigger is a diagnostic threshold, not proof of a leak.
@@ -49,7 +60,7 @@ capture. No action is needed before the first capture.
   application log excerpts. Full-memory dumps include thread and module data.
 
 Recent history stays in memory, capped at 120 samples and 256 KiB of serialized
-data. Normal sampling does not write history or application logs to disk. One
+data. Normal sampling writes only the handle counts to disk. One
 incident persists across launches; it prevents further automatic dumps until
 the tester moves or removes it. Capture requires disk headroom of private plus
 resident bytes plus 1 GiB. Targets whose private plus resident bytes exceed
@@ -83,7 +94,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File src-memory-watch/test.ps1
 ```
 
 The PowerShell check uses its own temporary profile and fixture processes. It
-verifies quiet startup without setup files or history writes, descendants,
+verifies quiet startup without setup files, the first handle sample, descendants,
 sampling and capture while the root is suspended, registration of an unrelated
 fixture, a real full-memory dump, rejection of a stale process identity, and
 shutdown after the root exits. It leaves its results and fixture dump in the

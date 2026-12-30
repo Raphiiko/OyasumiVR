@@ -376,14 +376,16 @@ fn collect_logs(dirs: &[PathBuf], profile: Option<&Regex>) -> Vec<ReportFile> {
         .collect()
 }
 
-/// The memory-watch incident files, without the process dump.
+/// The memory-watch handle counts and incident files, without the process dump.
 fn collect_memory_watch(dir: &Path, profile: Option<&Regex>) -> Vec<ReportFile> {
     let mut files = Vec::new();
-    if let Some(text) = read_text_lossy(&dir.join("watch-error.txt")) {
-        files.push(ReportFile::text(
-            "memory-watch/watch-error.txt",
-            scrub_text(&text, profile),
-        ));
+    for name in ["watch-error.txt", "handles.previous.jsonl", "handles.jsonl"] {
+        if let Some(text) = read_text_lossy(&dir.join(name)) {
+            files.push(ReportFile::text(
+                format!("memory-watch/{name}"),
+                scrub_text(&text, profile),
+            ));
+        }
     }
     let Ok(entries) = fs::read_dir(dir.join("incident")) else {
         return files;
