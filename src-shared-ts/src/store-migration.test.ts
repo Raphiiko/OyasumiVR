@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { it, test } from 'vitest';
 import type { MigrationDefinition, Versioned } from './migration-runner.ts';
-import { applyStoreMigration, decideStoreMigration } from './store-migration.ts';
+import {
+  applyStoreMigration,
+  decideStoreMigration,
+  schemaVersionVector,
+} from './store-migration.ts';
 
 const migration = (
   targetVersion: number,
@@ -151,6 +155,52 @@ test('requests no candidate after the first viable one', async () => {
   }
   await decideStoreMigration(candidates(), spec());
   assert.deepEqual(requested, ['future', 'viable']);
+});
+
+it.each([
+  { live: 'from a newer release', version: 2, value: 1, backup: true, reason: 'store-recovery' },
+  { live: 'from a newer release', version: 2, value: 1, backup: false, reason: 'store-recovery' },
+  { live: 'that fails to migrate', version: 1, value: null, backup: true, reason: 'invalid-store' },
+  {
+    live: 'that fails to migrate',
+    version: 1,
+    value: null,
+    backup: false,
+    reason: 'invalid-store',
+  },
+])(
+  'saves a live store $live as $reason, with a viable backup: $backup',
+  async ({ version, value, backup, reason }) => {
+    const definition = migration(1);
+    definition.normalizeCurrentVersion = (data) => {
+      if ((data as Record<string, unknown>)['value'] === null) throw new Error('broken');
+      return data;
+    };
+    const parsed = { CONFIG: { version, value } };
+    const candidates = [candidate('live', 'live', parsed)];
+    if (backup) candidates.push(candidate('old', 'checkpoint', { CONFIG: { version: 1 } }));
+    const reasons: string[] = [];
+    const done = async () => undefined;
+    await applyStoreMigration(
+      await decideStoreMigration(candidates, spec(definition)),
+      { exists: true, parsesAsObject: true, contents: JSON.stringify(parsed), parsed },
+      spec(definition),
+      {
+        createCheckpoint: async (_store, savedReason) => void reasons.push(savedReason),
+        quarantineStore: done,
+        replaceStore: done,
+        notifyFallback: done,
+      }
+    );
+    assert.deepEqual(reasons, [reason]);
+  }
+);
+
+test('records the version of every versioned key, including keys without a migration', () => {
+  assert.deepEqual(
+    schemaVersionVector({ CONFIG: { version: 1 }, ADDED_LATER: { version: 2 }, FLAG: true }),
+    { CONFIG: 1, ADDED_LATER: 2 }
+  );
 });
 
 test('skips a broken newest checkpoint for an older compatible checkpoint', async () => {

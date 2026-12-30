@@ -8,7 +8,7 @@ use std::{
     time::UNIX_EPOCH,
 };
 
-use chrono::{SecondsFormat, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use log::warn;
 use serde::{Deserialize, Serialize};
 
@@ -274,11 +274,15 @@ pub fn create_checkpoint(
     let content_file = format!("{checksum}.dat");
     let content_path = checkpoint_content_dir(base, store_name).join(&content_file);
     write_file_atomic(&content_path, contents.as_bytes())?;
-    let now = Utc::now();
+    // a clock that moved backward must not rank this checkpoint below older ones
+    let created_at = existing
+        .first()
+        .and_then(|newest| DateTime::from_timestamp_millis(newest.created_at_millis))
+        .map_or_else(Utc::now, |newest| newest.max(Utc::now()));
     let sequence = existing.iter().map(|m| m.sequence).max().unwrap_or(0) + 1;
     let id = format!(
         "{}-{}-{}",
-        now.timestamp_millis(),
+        created_at.timestamp_millis(),
         sequence,
         uuid::Uuid::new_v4().simple()
     );
@@ -288,8 +292,8 @@ pub fn create_checkpoint(
         store_name: store_name.to_string(),
         app_version: app_version.to_string(),
         reason: reason.to_string(),
-        created_at: now.to_rfc3339_opts(SecondsFormat::Millis, true),
-        created_at_millis: now.timestamp_millis(),
+        created_at: created_at.to_rfc3339_opts(SecondsFormat::Millis, true),
+        created_at_millis: created_at.timestamp_millis(),
         sequence,
         schema_versions,
         content_checksum: checksum,
@@ -386,7 +390,7 @@ pub fn prune_checkpoints(base: &Path, store_name: &str) -> Result<u32, String> {
             .push(checkpoint);
     }
 
-    // a checkpoint that fails to read stays, but never takes the place of a restorable one
+    // unreadable checkpoints do not count toward the ones to keep
     let mut superseded: Vec<&CheckpointMetadata> = Vec::new();
     for group in groups.into_values().filter(|g| g.len() > KEPT_CHECKPOINTS) {
         let mut restorable = 0;
@@ -709,6 +713,24 @@ mod tests {
             read_checkpoint(base.path(), "settings", &again.id).unwrap(),
             r#"{"v":"x"}"#
         );
+    }
+
+    #[test]
+    fn a_checkpoint_saved_after_the_clock_moved_backward_stays_the_newest() {
+        let (base, _) = setup();
+        for step in 0..2 {
+            let contents = format!(r#"{{"step":{step}}}"#);
+            let mut metadata = checkpoint(base.path(), &contents, "schema-migration", 1);
+            metadata.created_at_millis += 3_600_000;
+            let path =
+                checkpoint_dir(base.path(), "settings").join(format!("{}.json", metadata.id));
+            fs::write(path, serde_json::to_vec(&metadata).unwrap()).unwrap();
+        }
+
+        let latest = checkpoint(base.path(), r#"{"step":2}"#, "schema-migration", 1);
+
+        assert_eq!(prune_checkpoints(base.path(), "settings").unwrap(), 1);
+        assert_eq!(listed_ids(base.path()).first(), Some(&latest.id));
     }
 
     #[test]

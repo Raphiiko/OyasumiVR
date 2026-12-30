@@ -25,6 +25,10 @@ export interface CandidateReport {
   reason?: string;
 }
 
+/** 'store-recovery' saves data that another release may load, 'invalid-store' data that failed to migrate. */
+export type StoreCheckpointReason =
+  'schema-migration' | 'normalization' | 'store-recovery' | 'invalid-store';
+
 export type StoreMigrationDecision =
   | { action: 'keep-live'; reports: CandidateReport[] }
   | { action: 'defer'; reports: CandidateReport[] }
@@ -34,12 +38,13 @@ export type StoreMigrationDecision =
       selectedId: string;
       checkpointLive: boolean;
       quarantineLive: boolean;
-      checkpointReason: 'schema-migration' | 'normalization' | 'store-recovery';
+      checkpointReason: StoreCheckpointReason;
       reports: CandidateReport[];
     }
   | {
       action: 'install-defaults';
       contents: string;
+      checkpointReason: StoreCheckpointReason;
       hadCandidates: boolean;
       reports: CandidateReport[];
     };
@@ -67,6 +72,8 @@ export interface LiveStoreState {
 interface CandidateEvaluation {
   report: CandidateReport;
   readable: boolean;
+  /** Whether a key failed to migrate, as opposed to being from a newer or a too old release. */
+  invalid: boolean;
   parsed: Record<string, unknown> | null;
   migrated: Record<string, unknown> | null;
   resolved: Record<string, unknown>;
@@ -89,12 +96,15 @@ export async function decideStoreMigration(
     }
   }
   const reports = evaluations.map((evaluation) => evaluation.report);
+  const live = evaluations.find((e) => e.report.kind === 'live');
+  // pruning keeps each reason apart, so invalid data never displaces data that can be restored
+  const recoveryReason = live?.invalid ? 'invalid-store' : 'store-recovery';
   if (!selected) {
-    const live = evaluations.find((e) => e.report.kind === 'live');
     if (live && !live.readable) return { action: 'defer', reports };
     return {
       action: 'install-defaults',
       contents: recoveredContents(evaluations, spec),
+      checkpointReason: recoveryReason,
       hadCandidates: evaluations.length > 0,
       reports,
     };
@@ -113,14 +123,13 @@ export async function decideStoreMigration(
       reports,
     };
   }
-  const live = evaluations.find((e) => e.report.kind === 'live');
   return {
     action: 'install',
     contents: JSON.stringify(selected.migrated),
     selectedId: selected.report.id,
     checkpointLive: live?.parsed != null,
     quarantineLive: live !== undefined && live.parsed === null,
-    checkpointReason: 'store-recovery',
+    checkpointReason: recoveryReason,
     reports,
   };
 }
@@ -137,7 +146,7 @@ export async function applyStoreMigration(
       await ports.createCheckpoint(
         spec.storeName,
         decision.checkpointReason,
-        schemaVersionVector(live.parsed, spec),
+        schemaVersionVector(live.parsed),
         live.contents
       );
     }
@@ -148,8 +157,8 @@ export async function applyStoreMigration(
   if (live.parsed !== null && live.contents !== null) {
     await ports.createCheckpoint(
       spec.storeName,
-      'store-recovery',
-      schemaVersionVector(live.parsed, spec),
+      decision.checkpointReason,
+      schemaVersionVector(live.parsed),
       live.contents
     );
   }
@@ -158,14 +167,13 @@ export async function applyStoreMigration(
   if (decision.hadCandidates) await ports.notifyFallback(spec.storeName);
 }
 
+/** The version of every versioned key in a store, including keys that this release does not know. */
 export function schemaVersionVector(
-  parsed: Record<string, unknown> | null,
-  spec: StoreMigrationSpec
+  parsed: Record<string, unknown> | null
 ): Record<string, number> {
   const versions: Record<string, number> = {};
   if (!parsed) return versions;
-  for (const key of Object.keys(spec.migrations)) {
-    const value = parsed[key];
+  for (const [key, value] of Object.entries(parsed)) {
     if (
       typeof value === 'object' &&
       value !== null &&
@@ -192,6 +200,7 @@ async function evaluateCandidate(
   ): CandidateEvaluation => ({
     report: { ...report, reason },
     readable: candidate.contents !== null,
+    invalid: true,
     parsed,
     migrated: null,
     resolved: {},
@@ -210,6 +219,7 @@ async function evaluateCandidate(
   const migrated = structuredClone(parsed);
   const resolved: Record<string, unknown> = {};
   const failures: string[] = [];
+  let invalid = false;
   let migratedAnyKey = false;
   for (const [key, definition] of Object.entries(spec.migrations)) {
     if (!(key in migrated)) {
@@ -220,12 +230,14 @@ async function evaluateCandidate(
     const result = await runMigrations(migrated[key] as Versioned, definition, parsed);
     if (result.status !== 'migrated' && result.status !== 'unchanged') {
       failures.push(describeFailure(key, result, definition.targetVersion));
+      if (result.status === 'failed') invalid = true;
       continue;
     }
     if (result.value.version !== definition.targetVersion) {
       failures.push(
         `key '${key}' finished at version ${result.value.version} instead of ${definition.targetVersion}`
       );
+      invalid = true;
       continue;
     }
     migrated[key] = result.value;
@@ -236,6 +248,7 @@ async function evaluateCandidate(
     return {
       report: { ...report, reason: failures.join('; ') },
       readable: true,
+      invalid,
       parsed,
       migrated: null,
       resolved,
@@ -245,6 +258,7 @@ async function evaluateCandidate(
   return {
     report: { ...report, viable: true, atTarget: !migratedAnyKey },
     readable: true,
+    invalid: false,
     parsed,
     migrated,
     resolved,
