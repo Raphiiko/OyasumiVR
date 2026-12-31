@@ -6,10 +6,13 @@ import {
   SleepModeDisableOnDevicePowerOnAutomationConfig,
 } from '../../models/automations';
 
-import { map } from 'rxjs';
+import { filter, map } from 'rxjs';
 import { SleepService } from '../sleep.service';
 import { OVRDevice } from '../../models/ovr-device';
 import { info } from '@tauri-apps/plugin-log';
+
+// devices can briefly report as on again right after being turned off
+const POWER_ON_IGNORE_AFTER_SLEEP_ENABLE_MS = 5000;
 
 @Injectable({
   providedIn: 'root',
@@ -20,6 +23,7 @@ export class SleepModeDisableOnDevicePowerOnAutomationService {
   );
   private poweredOnDevices: number[] = [];
   private initialized = false;
+  private ignorePowerOnUntil = 0;
 
   constructor(
     private automationConfig: AutomationConfigService,
@@ -31,6 +35,12 @@ export class SleepModeDisableOnDevicePowerOnAutomationService {
     this.automationConfig.configs
       .pipe(map((configs) => configs.SLEEP_MODE_DISABLE_ON_DEVICE_POWER_ON))
       .subscribe((config) => (this.config = config));
+
+    this.sleep.onSleepModeChange
+      .pipe(filter(({ mode }) => mode))
+      .subscribe(
+        () => (this.ignorePowerOnUntil = Date.now() + POWER_ON_IGNORE_AFTER_SLEEP_ENABLE_MS)
+      );
 
     this.openvr.devices.subscribe((devices) => {
       // First initialization to compare against
@@ -68,6 +78,8 @@ export class SleepModeDisableOnDevicePowerOnAutomationService {
         )
       )
         return;
+      // Ignore power-ons right after sleep mode was enabled
+      if (Date.now() < this.ignorePowerOnUntil) return;
       // Disable sleep mode if automation is enabled
       if (this.config.enabled) {
         this.sleep.disableSleepMode({

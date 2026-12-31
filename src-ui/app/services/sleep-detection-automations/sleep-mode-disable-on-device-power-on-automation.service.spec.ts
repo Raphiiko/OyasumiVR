@@ -1,5 +1,5 @@
-import { BehaviorSubject } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { BehaviorSubject, Subject } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AutomationConfigService } from '../automation-config.service';
 import type { OpenVRService } from '../openvr.service';
 import type { SleepService } from '../sleep.service';
@@ -36,20 +36,36 @@ async function setup(initial: OVRDevice[] = []) {
     devices.next(list);
   };
   const disableSleepMode = vi.fn();
+  const onSleepModeChange = new Subject<{ mode: boolean }>();
   const service = new SleepModeDisableOnDevicePowerOnAutomationService(
     { configs: new BehaviorSubject(configs) } as unknown as AutomationConfigService,
     {
       devices,
       hasHadPowerControl: (d: OVRDevice) => powerControlled.has(d.serialNumber!),
     } as unknown as OpenVRService,
-    { disableSleepMode } as unknown as SleepService
+    { disableSleepMode, onSleepModeChange } as unknown as SleepService
   );
   emit(initial);
   await service.init();
-  return { emit, disableSleepMode };
+  return { emit, disableSleepMode, onSleepModeChange };
 }
 
 describe('SleepModeDisableOnDevicePowerOnAutomationService', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    { title: 'ignores a controller turning on 4999 ms after sleep mode', after: 4999, calls: 0 },
+    { title: 'reacts to a controller turning on 5000 ms after sleep mode', after: 5000, calls: 1 },
+  ])('$title is enabled', async ({ after, calls }) => {
+    vi.useFakeTimers();
+    const h = await setup([controller(1)]);
+    h.onSleepModeChange.next({ mode: true });
+    h.emit([controller(1, off)]);
+    vi.advanceTimersByTime(after);
+    h.emit([controller(1)]);
+    expect(h.disableSleepMode).toHaveBeenCalledTimes(calls);
+  });
+
   it('disables sleep mode when a controller turns on', async () => {
     const h = await setup();
     h.emit([controller(1, off)]);
